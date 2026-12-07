@@ -158,6 +158,23 @@ namespace DotNetCommander
             SetActiveView(gedcomGraph);
         }
 
+        /// <summary>Shows the recent messages of the selected saved AI conversation.</summary>
+        internal void DisplayChatPreview(string text)
+        {
+            requestedPath = null;
+            CancelPreviewWork();
+            dataGridView.DataSource = null;
+            ClearImage();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowInfo(Language.getString("aiChatsPreviewEmpty"));
+                return;
+            }
+
+            textBox.Text = text;
+            SetActiveView(textBox);
+        }
+
         /// <summary>Reapplies Quick View fonts after Options have been saved.</summary>
         internal void ApplyUserSettings()
         {

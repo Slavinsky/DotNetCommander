@@ -1344,4 +1344,62 @@ Esc - Закрити редактор</value></data>
 <data name="compoundRecoveryDestinationCopyCancelled" xml:space="preserve"><value>скасовано</value></data>
 <data name="compoundRecoveryDestinationCopyNotStarted" xml:space="preserve"><value>не запущено</value></data>
   <data name="aboutExecutablePath" xml:space="preserve"><value>Виконуваний файл</value></data>
+  <data name="aiChatsMenu" xml:space="preserve"><value>AI-чати</value></data>
+  <data name="aiChatsPreviewEmpty" xml:space="preserve"><value>Виберіть розмову, щоб переглянути останні повідомлення.</value></data>
+  <data name="aiChatsOpenErrorFormat" xml:space="preserve"><value>Не вдалося відкрити розмову: {0}</value></data>
+  <data name="ChatBrowserName" xml:space="preserve"><value>Назва</value></data>
+  <data name="ChatBrowserModel" xml:space="preserve"><value>Остання модель</value></data>
+  <data name="ChatBrowserUpdated" xml:space="preserve"><value>Останнє повідомлення</value></data>
+  <data name="ChatNewFolder" xml:space="preserve"><value>Нова папка теми</value></data>
+  <data name="ChatNewConversation" xml:space="preserve"><value>Нова розмова</value></data>
+  <data name="ChatRename" xml:space="preserve"><value>Перейменувати</value></data>
+  <data name="ChatMove" xml:space="preserve"><value>Перемістити до теми</value></data>
+  <data name="ChatOpen" xml:space="preserve"><value>Відкрити розмову</value></data>
+  <data name="ChatRefresh" xml:space="preserve"><value>Оновити</value></data>
+  <data name="ChatNamePrompt" xml:space="preserve"><value>Назва</value></data>
+  <data name="ChatMovePrompt" xml:space="preserve"><value>Шлях до папки теми (порожньо — корінь)</value></data>
+  <data name="ChatStorageError" xml:space="preserve"><value>Помилка сховища чатів.</value></data>
+  <data name="ChatEmptyPreview" xml:space="preserve"><value>У цій темі немає розмов.</value></data>
+  <data name="ChatFolderLabel" xml:space="preserve"><value>Папка теми</value></data>
+  <data name="ChatOk" xml:space="preserve"><value>Гаразд</value></data>
+  <data name="ChatCancel" xml:space="preserve"><value>Скасувати</value></data>
+  <data name="ChatRoleUser" xml:space="preserve"><value>Ви</value></data>
+  <data name="ChatRoleAssistant" xml:space="preserve"><value>Асистент</value></data>
+  <data name="chatModel" xml:space="preserve"><value>Модель</value></data>
+  <data name="chatRefreshModels" xml:space="preserve"><value>Оновити моделі (F5)</value></data>
+  <data name="chatNew" xml:space="preserve"><value>Нова розмова</value></data>
+  <data name="chatCopy" xml:space="preserve"><value>Копіювати останню відповідь</value></data>
+  <data name="chatSave" xml:space="preserve"><value>Зберегти</value></data>
+  <data name="chatHelp" xml:space="preserve"><value>Довідка (F1)</value></data>
+  <data name="chatRagEnabled" xml:space="preserve"><value>Використовувати індексовані файли</value></data>
+  <data name="chatRagChange" xml:space="preserve"><value>Змінити джерело…</value></data>
+  <data name="chatRagSwitch" xml:space="preserve"><value>Використати це джерело</value></data>
+  <data name="chatTranscript" xml:space="preserve"><value>Розмова</value></data>
+  <data name="chatSources" xml:space="preserve"><value>Джерела останньої відповіді</value></data>
+  <data name="chatPrompt" xml:space="preserve"><value>Повідомлення (Ctrl+Enter — надіслати)</value></data>
+  <data name="chatSend" xml:space="preserve"><value>Надіслати</value></data>
+  <data name="chatStop" xml:space="preserve"><value>Зупинити</value></data>
+  <data name="chatRagUnavailable" xml:space="preserve"><value>Збережений індекс недоступний. Можна продовжити звичайний чат.</value></data>
+  <data name="chatModelUnavailable" xml:space="preserve"><value>Попередня модель недоступна. Виберіть доступну модель.</value></data>
+  <data name="chatNoModels" xml:space="preserve"><value>Немає доступних моделей чату. Перевірте Ollama й оновіть список.</value></data>
+  <data name="chatRagOffer" xml:space="preserve"><value>У сусідній панелі є індексована папка:</value></data>
+  <data name="chatRagChoose" xml:space="preserve"><value>Виберіть індексовану папку. Індексація не запускається автоматично.</value></data>
+  <data name="chatRagMissing" xml:space="preserve"><value>Для цієї папки немає доступного індексу. Поточне джерело збережено.</value></data>
+  <data name="chatRagNone" xml:space="preserve"><value>Індекс не підключено — звичайний чат</value></data>
+  <data name="chatRagWarning" xml:space="preserve"><value>RAG недоступний; триває звичайний чат.</value></data>
+  <data name="chatNoMatches" xml:space="preserve"><value>Відповідних фрагментів в індексі не знайдено; відповідь без файлового контексту.</value></data>
+  <data name="chatContextLimited" xml:space="preserve"><value>У контекст моделі потрапила лише недавня частина розмови. Повна історія збережена.</value></data>
+  <data name="chatReady" xml:space="preserve"><value>Готово</value></data>
+  <data name="chatStopped" xml:space="preserve"><value>Генерацію зупинено. Часткову відповідь збережено.</value></data>
+  <data name="chatNewTitle" xml:space="preserve"><value>Нова розмова</value></data>
+  <data name="chatWindowTitle" xml:space="preserve"><value>AI-чат</value></data>
+  <data name="chatAssistant" xml:space="preserve"><value>Асистент</value></data>
+  <data name="chatUser" xml:space="preserve"><value>Ви</value></data>
+  <data name="chatEmpty" xml:space="preserve"><value>Щоб почати розмову, напишіть повідомлення нижче.</value></data>
+  <data name="chatNoSources" xml:space="preserve"><value>Файлові джерела не використовувалися.</value></data>
+  <data name="chatChunk" xml:space="preserve"><value>фрагмент</value></data>
+  <data name="chatGenerating" xml:space="preserve"><value>Генерація…</value></data>
+  <data name="chatError" xml:space="preserve"><value>Операція завершилася помилкою. Перевірте сервер, модель або сховище й повторіть.</value></data>
+  <data name="chatCloseHelp" xml:space="preserve"><value>Закрити вікно та скасувати генерацію</value></data>
+  <data name="chatSaveCopy" xml:space="preserve"><value>Зберегти як копію</value></data>
 </root>

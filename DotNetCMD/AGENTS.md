@@ -1,7 +1,29 @@
 # DotNetCommander — актуальний стан проєкту
 
-> Цей файл — єдине джерело правди про **поточний** стан коду для агентів.
+> Цей файл — єдине джерело правди про **поточний** стан коду для AI-обв'язки (Harness,Agent).
 > Плани на майбутнє й етапи розвитку — виключно в `ROADMAP.md`, тут їх не дублюємо.
+
+## Проєктна документація та порядок читання
+
+Перед зміною коду прочитай документи, що стосуються завдання:
+
+| Документ | Призначення |
+|---|---|
+| `AGENTS.md` | Цей файл: поточний стан коду, структура, команди збірки й тестів, практичні поради |
+| `AI_MODERNIZATION_GUIDELINES.md` | Методологія модернізації: цикл виконання завдання, верифікація, Definition of Done, правила для AI-функцій |
+| `COMMENTS.md` | Архітектурні пояснення й технічні інваріанти |
+| `ROADMAP.md` | Плани та черговість завдань |
+| `CHANGE.md` | Історія змін |
+
+Пріоритет у разі розбіжностей:
+
+1. Фактичний код і результат його збірки. Якщо цей файл суперечить коду, довіряй коду й повідом про розбіжність.
+2. `AGENTS.md` — що є зараз і як це збирати та перевіряти.
+3. `COMMENTS.md` — які інваріанти не можна порушувати.
+4. `AI_MODERNIZATION_GUIDELINES.md` — як виконувати зміни.
+5. `ROADMAP.md` — що планується; він не описує поточний стан.
+
+Якщо пріоритет усе одно неоднозначний, не обирай зручний варіант: назви конфлікт і запитай користувача.
 
 ## Опис проєкту
 **DotNetCommander** — двопанельний файловий менеджер у стилі Total Commander / Norton Commander / Double Commander на Windows Forms.
@@ -138,10 +160,12 @@ DotNetCMD/
 │   └── CommandService.cs
 ├── Browsers/
 │   ├── BrowserPanelBase.cs
-│   ├── FileSystem/       # FileBrowser + watcher coalescer + designer/resources
 │   ├── Archives/         # ArchiveBrowser + catalog
+│   ├── Compound/         # CompoundBrowser (CFBF/OLE2, read-only)
+│   ├── DataSets/         # DataSet XML loader, tables and relations browser
+│   ├── FileSystem/       # FileBrowser + watcher coalescer + designer/resources
 │   ├── Gedcom/           # browser, catalog, graph, icons
-│   └── DataSets/         # DataSet XML loader, tables and relations browser
+│   └── Search/           # SearchBrowser (результати асинхронного пошуку)
 ├── Controls/
 │   ├── Navigation/       # AddressBar controls
 │   └── Preview/          # Quick View controls
@@ -158,6 +182,7 @@ DotNetCMD/
 │   ├── Raw/              # streaming RAW/Hex viewer
 │   └── Images/           # ImageView + EXIF dependencies
 ├── Services/
+│   ├── AI/               # AiOrganizationService, VectorStore*, VectorIndexService (Ollama)
 │   ├── Archives/
 │   ├── Files/
 │   ├── Operations/
@@ -165,7 +190,8 @@ DotNetCMD/
 ├── Infrastructure/
 │   ├── Diagnostics/
 │   ├── Localization/
-│   ├── Platform/
+│   ├── Platform/         # OS.cs facade
+│   │   └── Windows/      # WinContextMenu, WinCommandLine, LongPathPolicy
 │   └── Settings/
 ├── Resources/
 │   ├── Language.resx
@@ -177,6 +203,9 @@ DotNetCMD/
 │   ├── Settings.Designer.cs
 │   ├── Resources.resx
 │   └── Resources.Designer.cs
+├── ThirdParty/
+│   └── OpenMcdf/
+│       └── src/          # локальний source snapshot OpenMcdf
 └── Tests/                      # тестовий проєкт (xUnit)
     ├── DotNetCommander.Tests.csproj
     ├── TemporaryDirectory.cs
@@ -213,7 +242,15 @@ DotNetCMD/
 - `Dialogs/Legacy/` зберігає legacy API і структуру, хоча його візуальний стиль уже узгоджено з актуальними діалогами.
 - архівна панель поки read-only: доступні навігація, preview/open і copy-out через `F5`; rename/delete/create/paste всередині архіву не підтримуються, reparse points під час пакування навмисно пропускаються.
 
-## Практичні поради для агентів
+## Практичні поради для AI-обв'язки та агентів
+
+- Робочий цикл завдання, перевірки за типом змін і Definition of Done — у `AI_MODERNIZATION_GUIDELINES.md`; тут лише специфіка поточного коду.
+- Зміни мінімальні й обмежені завданням: без «тихого» рефакторингу сусіднього коду й без нових залежностей без обґрунтування.
+- Перед зміною публічного контракту (`BrowserPanelBase`, `BrowserPanelCapabilities`, сигнатури `Services/`) знайди всі реалізації та місця використання й погодь зміну з користувачем.
+- Не стверджуй, що збірка чи тести пройшли, якщо не запускала їх; у підсумку вказуй, що реально перевірено, а що ні.
+- Після завершення завдання онови `CHANGE.md`; якщо зміна впливає на план — `ROADMAP.md`.
+- Перед командами контролю версій визнач систему для поточної робочої копії: для `.hg` використовуй Mercurial (`hg status`, `hg log`), для `.git` — Git (`git status`, `git log`). Якщо присутні обидва або систему не вдалося визначити, перевір контекст проєкту й за потреби уточни у користувача, яку систему вважати основною.
+- Якщо змінюєш AI-функції (`Services/AI/`, AI organizer, векторний індекс), дотримуйся розділу 8 гайдлайнів: модель не виконує файлові операції напряму, її відповідь — недовірений ввід, ключі не потрапляють у код і логи, мережеві виклики йдуть поза UI-потоком зі скасуванням.
 - Якщо змінюєш текст інтерфейсу, перевіряй `Resources/Language.resx` і принаймні fallback в `EN`.
 - Якщо змінюєш гарячі клавіші або поведінку панелі, перевіряй `AppForm` і `FileBrowser` разом.
 - Якщо змінюєш файлові операції, не розмазуй логіку назад у форми — краще розвивати `FileOperationService`.

@@ -1345,4 +1345,62 @@ Esc - Editor schließen</value></data>
 <data name="compoundRecoveryDestinationCopyCancelled" xml:space="preserve"><value>abgebrochen</value></data>
 <data name="compoundRecoveryDestinationCopyNotStarted" xml:space="preserve"><value>nicht gestartet</value></data>
   <data name="aboutExecutablePath" xml:space="preserve"><value>Ausführbare Datei</value></data>
+  <data name="aiChatsMenu" xml:space="preserve"><value>KI-Chats</value></data>
+  <data name="aiChatsPreviewEmpty" xml:space="preserve"><value>Wählen Sie ein Gespräch für die Vorschau der letzten Nachrichten.</value></data>
+  <data name="aiChatsOpenErrorFormat" xml:space="preserve"><value>Gespräch konnte nicht geöffnet werden: {0}</value></data>
+  <data name="ChatBrowserName" xml:space="preserve"><value>Name</value></data>
+  <data name="ChatBrowserModel" xml:space="preserve"><value>Letztes Modell</value></data>
+  <data name="ChatBrowserUpdated" xml:space="preserve"><value>Letzte Nachricht</value></data>
+  <data name="ChatNewFolder" xml:space="preserve"><value>Neuer Themenordner</value></data>
+  <data name="ChatNewConversation" xml:space="preserve"><value>Neues Gespräch</value></data>
+  <data name="ChatRename" xml:space="preserve"><value>Umbenennen</value></data>
+  <data name="ChatMove" xml:space="preserve"><value>In Thema verschieben</value></data>
+  <data name="ChatOpen" xml:space="preserve"><value>Gespräch öffnen</value></data>
+  <data name="ChatRefresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="ChatNamePrompt" xml:space="preserve"><value>Name</value></data>
+  <data name="ChatMovePrompt" xml:space="preserve"><value>Pfad des Zielthemas (leer für Stammordner)</value></data>
+  <data name="ChatStorageError" xml:space="preserve"><value>Fehler im Chatspeicher.</value></data>
+  <data name="ChatEmptyPreview" xml:space="preserve"><value>In diesem Thema gibt es keine Gespräche.</value></data>
+  <data name="ChatFolderLabel" xml:space="preserve"><value>Themenordner</value></data>
+  <data name="ChatOk" xml:space="preserve"><value>OK</value></data>
+  <data name="ChatCancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ChatRoleUser" xml:space="preserve"><value>Sie</value></data>
+  <data name="ChatRoleAssistant" xml:space="preserve"><value>Assistent</value></data>
+  <data name="chatModel" xml:space="preserve"><value>Modell</value></data>
+  <data name="chatRefreshModels" xml:space="preserve"><value>Modelle aktualisieren (F5)</value></data>
+  <data name="chatNew" xml:space="preserve"><value>Neues Gespräch</value></data>
+  <data name="chatCopy" xml:space="preserve"><value>Letzte Antwort kopieren</value></data>
+  <data name="chatSave" xml:space="preserve"><value>Speichern</value></data>
+  <data name="chatHelp" xml:space="preserve"><value>Hilfe (F1)</value></data>
+  <data name="chatRagEnabled" xml:space="preserve"><value>Indexierte Dateien verwenden</value></data>
+  <data name="chatRagChange" xml:space="preserve"><value>Quelle ändern…</value></data>
+  <data name="chatRagSwitch" xml:space="preserve"><value>Diese Quelle verwenden</value></data>
+  <data name="chatTranscript" xml:space="preserve"><value>Gespräch</value></data>
+  <data name="chatSources" xml:space="preserve"><value>Quellen der letzten Antwort</value></data>
+  <data name="chatPrompt" xml:space="preserve"><value>Nachricht (Ctrl+Enter zum Senden)</value></data>
+  <data name="chatSend" xml:space="preserve"><value>Senden</value></data>
+  <data name="chatStop" xml:space="preserve"><value>Stoppen</value></data>
+  <data name="chatRagUnavailable" xml:space="preserve"><value>Der gespeicherte Index ist nicht verfügbar. Sie können den normalen Chat fortsetzen.</value></data>
+  <data name="chatModelUnavailable" xml:space="preserve"><value>Das bisherige Modell ist nicht verfügbar. Wählen Sie ein verfügbares Modell.</value></data>
+  <data name="chatNoModels" xml:space="preserve"><value>Keine Chatmodelle verfügbar. Prüfen Sie Ollama und aktualisieren Sie die Liste.</value></data>
+  <data name="chatRagOffer" xml:space="preserve"><value>Im anderen Fenster ist ein indexierter Ordner verfügbar:</value></data>
+  <data name="chatRagChoose" xml:space="preserve"><value>Wählen Sie einen indexierten Ordner. Die Indexierung startet nicht automatisch.</value></data>
+  <data name="chatRagMissing" xml:space="preserve"><value>Für diesen Ordner ist kein Index verfügbar. Die bisherige Quelle bleibt erhalten.</value></data>
+  <data name="chatRagNone" xml:space="preserve"><value>Kein Index verbunden — normaler Chat</value></data>
+  <data name="chatRagWarning" xml:space="preserve"><value>RAG ist nicht verfügbar; normaler Chat wird fortgesetzt.</value></data>
+  <data name="chatNoMatches" xml:space="preserve"><value>Keine passenden Indexfragmente gefunden; Antwort ohne Dateikontext.</value></data>
+  <data name="chatContextLimited" xml:space="preserve"><value>Nur der jüngste Teil des Gesprächs passt in den Modellkontext. Der gesamte Verlauf bleibt gespeichert.</value></data>
+  <data name="chatReady" xml:space="preserve"><value>Bereit</value></data>
+  <data name="chatStopped" xml:space="preserve"><value>Generierung gestoppt. Die Teilantwort wurde gespeichert.</value></data>
+  <data name="chatNewTitle" xml:space="preserve"><value>Neues Gespräch</value></data>
+  <data name="chatWindowTitle" xml:space="preserve"><value>KI-Chat</value></data>
+  <data name="chatAssistant" xml:space="preserve"><value>Assistent</value></data>
+  <data name="chatUser" xml:space="preserve"><value>Sie</value></data>
+  <data name="chatEmpty" xml:space="preserve"><value>Schreiben Sie unten eine Nachricht, um das Gespräch zu beginnen.</value></data>
+  <data name="chatNoSources" xml:space="preserve"><value>Keine Dateiquellen verwendet.</value></data>
+  <data name="chatChunk" xml:space="preserve"><value>Fragment</value></data>
+  <data name="chatGenerating" xml:space="preserve"><value>Generierung…</value></data>
+  <data name="chatError" xml:space="preserve"><value>Der Vorgang ist fehlgeschlagen. Prüfen Sie Server, Modell oder Speicher und versuchen Sie es erneut.</value></data>
+  <data name="chatCloseHelp" xml:space="preserve"><value>Fenster schließen und Generierung abbrechen</value></data>
+  <data name="chatSaveCopy" xml:space="preserve"><value>Als Kopie speichern</value></data>
 </root>

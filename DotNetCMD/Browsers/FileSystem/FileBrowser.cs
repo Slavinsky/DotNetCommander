@@ -45,6 +45,8 @@ namespace DotNetCommander
     private readonly CompoundBrowser compoundBrowser;
     private bool compoundMode;
     private string compoundReturnFileName;
+    private readonly ChatBrowser chatBrowser;
+    private bool chatMode;
     private readonly List<BrowserHistoryEntry> navigationHistory = new List<BrowserHistoryEntry>();
     private int navigationHistoryIndex = -1;
     private bool navigatingHistory;
@@ -60,6 +62,7 @@ namespace DotNetCommander
     internal event EventHandler CompoundPayloadExportRequested;
     internal event EventHandler<ArchiveDeviceChangedEventArgs> ArchiveDeviceChanged;
     internal event EventHandler<SearchFeedEventArgs> FeedToPanelRequested;
+    internal event EventHandler ChatConversationActivated;
 
     public String CurrentPath;
     internal bool IsPhysicalFileListFocused => !IsVirtualMode && browserView.Focused;
@@ -128,6 +131,22 @@ namespace DotNetCommander
       compoundBrowser.LeaveCompoundRequested += (_, __) => ExitCompound(true);
       compoundBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
       Controls.Add(compoundBrowser);
+
+      chatBrowser = new ChatBrowser();
+      chatBrowser.Dock = DockStyle.Fill;
+      chatBrowser.Visible = false;
+      chatBrowser.SelectionChanged += (_, __) => RaiseSelectionChanged();
+      chatBrowser.BrowserLocationChanged += (_, __) =>
+      {
+        if (!chatMode) return;
+        RecordHistory(new BrowserHistoryEntry { IsChats = true, Location = "ai-chats:", InternalPath = chatBrowser.CurrentFolder });
+        PathChange?.Invoke(this, chatBrowser.DisplayLocation);
+        RaiseLocationChanged(chatBrowser.DisplayLocation);
+      };
+      chatBrowser.ConversationActivated += (_, __) => ChatConversationActivated?.Invoke(this, EventArgs.Empty);
+      chatBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
+      chatBrowser.LeaveChatsRequested += (_, __) => ExitChats();
+      Controls.Add(chatBrowser);
 
       directoryRefreshTimer = new Timer();
       directoryRefreshTimer.Interval = 150;
@@ -216,7 +235,11 @@ namespace DotNetCommander
     public bool IsDataSetMode => dataSetMode;
     public bool IsSearchMode => searchMode;
     public bool IsCompoundMode => compoundMode;
-    public bool IsVirtualMode => archiveMode || gedcomMode || dataSetMode || searchMode || compoundMode;
+    public bool IsChatMode => chatMode;
+    internal ChatStore ChatStore => chatBrowser.Store;
+    internal string SelectedChatConversationPath => chatMode ? chatBrowser.SelectedConversationPath : null;
+    internal string SelectedChatPreviewText => chatMode ? chatBrowser.SelectedPreviewText : null;
+    public bool IsVirtualMode => archiveMode || gedcomMode || dataSetMode || searchMode || compoundMode || chatMode;
     internal GedcomPersonEntry SelectedGedcomPerson => gedcomMode ? gedcomBrowser.SelectedPerson : null;
     internal bool TryGetSelectedGedcomRecordText(out string text, out string title, out string tag)
     {
@@ -275,6 +298,10 @@ namespace DotNetCommander
       {
         compoundBrowser.FocusItems();
       }
+      else if (chatMode)
+      {
+        chatBrowser.FocusItems();
+      }
       else
       {
         browserView.Focus();
@@ -296,13 +323,15 @@ namespace DotNetCommander
       : gedcomMode ? gedcomBrowser.DisplayLocation
       : dataSetMode ? dataSetBrowser.DisplayLocation
       : searchMode ? searchBrowser.DisplayLocation
-      : compoundMode ? compoundBrowser.DisplayLocation : CurrentPath;
+      : compoundMode ? compoundBrowser.DisplayLocation
+      : chatMode ? chatBrowser.DisplayLocation : CurrentPath;
     public override IReadOnlyList<BrowserItemInfo> Items => archiveMode
       ? archiveBrowser.Items
       : gedcomMode ? gedcomBrowser.Items
       : dataSetMode ? dataSetBrowser.Items
       : searchMode ? searchBrowser.Items
-      : compoundMode ? compoundBrowser.Items : browserView.Items.Cast<ListViewItem>()
+      : compoundMode ? compoundBrowser.Items
+      : chatMode ? chatBrowser.Items : browserView.Items.Cast<ListViewItem>()
         .Where(item => !IsParentNavigationItem(item))
         .Select(CreateBrowserItemInfo)
         .ToArray();
@@ -311,7 +340,8 @@ namespace DotNetCommander
       : gedcomMode ? gedcomBrowser.SelectedItems
       : dataSetMode ? dataSetBrowser.SelectedItems
       : searchMode ? searchBrowser.SelectedItems
-      : compoundMode ? compoundBrowser.SelectedItems : browserView.SelectedItems.Cast<ListViewItem>()
+      : compoundMode ? compoundBrowser.SelectedItems
+      : chatMode ? chatBrowser.SelectedItems : browserView.SelectedItems.Cast<ListViewItem>()
         .Where(item => !IsParentNavigationItem(item))
         .Select(CreateBrowserItemInfo)
         .ToArray();
@@ -320,7 +350,8 @@ namespace DotNetCommander
       : gedcomMode ? gedcomBrowser.Capabilities
       : dataSetMode ? dataSetBrowser.Capabilities
       : searchMode ? searchBrowser.Capabilities
-      : compoundMode ? compoundBrowser.Capabilities : BrowserPanelCapabilities.FullFileSystem;
+      : compoundMode ? compoundBrowser.Capabilities
+      : chatMode ? chatBrowser.Capabilities : BrowserPanelCapabilities.FullFileSystem;
 
     public override bool Navigate(string location)
     {
@@ -343,6 +374,10 @@ namespace DotNetCommander
       if (compoundMode)
       {
         return compoundBrowser.Navigate(location);
+      }
+      if (chatMode)
+      {
+        return chatBrowser.Navigate(location);
       }
 
       return browseTo(location) != null;
@@ -370,6 +405,12 @@ namespace DotNetCommander
       if (compoundMode)
       {
         return compoundBrowser.NavigateParent();
+      }
+      if (chatMode)
+      {
+        if (chatBrowser.NavigateParent()) return true;
+        ExitChats();
+        return true;
       }
 
       if (string.IsNullOrWhiteSpace(CurrentPath))
@@ -408,7 +449,16 @@ namespace DotNetCommander
       try
       {
         bool navigated;
-        if (target.IsCompound)
+        if (target.IsChats)
+        {
+          navigated = chatMode || EnterChats();
+          if (navigated)
+          {
+            navigated = chatBrowser.Navigate(target.InternalPath ?? string.Empty);
+            chatBrowser.SelectLocation(target.SelectedLocation);
+          }
+        }
+        else if (target.IsCompound)
         {
           if (!compoundMode || !string.Equals(compoundBrowser.CompoundPath, target.Location, StringComparison.OrdinalIgnoreCase))
           {
@@ -505,6 +555,10 @@ namespace DotNetCommander
           {
             ExitCompound(false, false);
           }
+          if (chatMode)
+          {
+            ExitChats(false);
+          }
 
           navigated = browseTo(target.Location) != null;
           if (navigated && !string.IsNullOrWhiteSpace(target.SelectedLocation))
@@ -574,6 +628,7 @@ namespace DotNetCommander
       dataSetBrowser.ApplyUserSettings(browserFont);
       searchBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
       compoundBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
+      chatBrowser.ApplyUserSettings(browserFont);
 
       if (!Properties.Settings.Default.FileBrowserLoadIcons)
       {
@@ -631,6 +686,10 @@ namespace DotNetCommander
       if (compoundMode)
       {
         ExitCompound(false, false);
+      }
+      if (chatMode)
+      {
+        ExitChats(false);
       }
 
       try
@@ -1738,6 +1797,63 @@ editBox.Focus();*/
       }
     }
 
+    internal bool EnterChats()
+    {
+      if (chatMode)
+      {
+        chatBrowser.RefreshPanel();
+        chatBrowser.FocusItems();
+        return true;
+      }
+
+      if (archiveMode) ExitArchive(false, false);
+      if (gedcomMode) ExitGedcom(false, false);
+      if (dataSetMode) ExitDataSet(false, false);
+      if (searchMode) ExitSearch(false);
+      if (compoundMode) ExitCompound(false, false);
+
+      if (!chatBrowser.Navigate(string.Empty)) return false;
+      chatMode = true;
+      selectedFiles = Array.Empty<string>();
+      browserView.Visible = false;
+      addressBarCurrentPath.Visible = false;
+      chatBrowser.Visible = true;
+      chatBrowser.BringToFront();
+      ConfigureDirectoryWatcher();
+      RecordHistory(new BrowserHistoryEntry { IsChats = true, Location = "ai-chats:", InternalPath = chatBrowser.CurrentFolder });
+      PathChange?.Invoke(this, chatBrowser.DisplayLocation);
+      RaiseLocationChanged(chatBrowser.DisplayLocation);
+      RaiseSelectionChanged();
+      chatBrowser.FocusItems();
+      return true;
+    }
+
+    internal void ExitChats(bool recordHistory = true)
+    {
+      if (!chatMode) return;
+      chatMode = false;
+      chatBrowser.Visible = false;
+      browserView.Visible = true;
+      addressBarCurrentPath.Visible = true;
+      browserView.BringToFront();
+      addressBarCurrentPath.BringToFront();
+      ConfigureDirectoryWatcher();
+      if (recordHistory)
+      {
+        RecordHistory(new BrowserHistoryEntry { Location = CurrentPath });
+      }
+      PathChange?.Invoke(this, CurrentPath);
+      RaiseLocationChanged(CurrentPath);
+      RaiseSelectionChanged();
+      browserView.Focus();
+    }
+
+    internal void CreateChatFolder() => chatBrowser.CreateFolder();
+    internal void CreateChatConversation() => chatBrowser.CreateConversation();
+    internal void RenameChatSelection() => chatBrowser.RenameSelection();
+    internal void MoveChatSelection() => chatBrowser.MoveSelection();
+    internal void RefreshChats() => chatBrowser.RefreshPanel();
+
     internal void EnterResultsSnapshot(IReadOnlyList<BrowserItemInfo> items, string description)
     {
       if (archiveMode)
@@ -1994,7 +2110,13 @@ editBox.Focus();*/
       {
         current.SelectedLocation = compoundBrowser.SelectedLocation;
       }
-      else if (!IsVirtualMode && !current.IsArchive && !current.IsGedcom && !current.IsDataSet && !current.IsCompound &&
+      else if (chatMode && current.IsChats)
+      {
+        current.SelectedLocation = chatBrowser.SelectedItems.Count == 1
+          ? chatBrowser.SelectedItems[0].Location
+          : null;
+      }
+      else if (!IsVirtualMode && !current.IsArchive && !current.IsGedcom && !current.IsDataSet && !current.IsCompound && !current.IsChats &&
                string.Equals(current.Location, CurrentPath, StringComparison.OrdinalIgnoreCase))
       {
         current.SelectedLocation = browserView.SelectedItems.Count == 1
@@ -2029,6 +2151,11 @@ editBox.Focus();*/
         compoundBrowser.RefreshPanel();
         return;
       }
+      if (chatMode)
+      {
+        chatBrowser.RefreshPanel();
+        return;
+      }
 
       browseTo(CurrentPath);
     }
@@ -2060,6 +2187,11 @@ editBox.Focus();*/
         compoundBrowser.RefreshPanel();
         return;
       }
+      if (chatMode)
+      {
+        chatBrowser.RefreshPanel();
+        return;
+      }
 
       if (string.IsNullOrWhiteSpace(CurrentPath))
         return;
@@ -2078,6 +2210,27 @@ editBox.Focus();*/
 
     public BrowserStatusInfo GetStatusInfo()
     {
+      if (chatMode)
+      {
+        BrowserItemInfo[] items = chatBrowser.Items.ToArray();
+        BrowserItemInfo[] selected = chatBrowser.SelectedItems.ToArray();
+        BrowserStatusInfo chatInfo = new BrowserStatusInfo
+        {
+          DirectoryCount = items.Count(item => item.IsDirectory),
+          FileCount = items.Count(item => !item.IsDirectory),
+          SelectedCount = selected.Length,
+          SelectedDirectoryCount = selected.Count(item => item.IsDirectory),
+          SelectedFileCount = selected.Count(item => !item.IsDirectory)
+        };
+        if (selected.Length == 1)
+        {
+          chatInfo.CurrentItemName = selected[0].Name;
+          chatInfo.CurrentItemPath = selected[0].Location;
+          chatInfo.CurrentItemModifiedText = selected[0].Modified?.ToString("g");
+          chatInfo.CurrentItemIsDirectory = selected[0].IsDirectory;
+        }
+        return chatInfo;
+      }
       if (compoundMode)
       {
         BrowserItemInfo[] items = compoundBrowser.Items.ToArray();
@@ -2689,6 +2842,10 @@ editBox.Focus();*/
 
     public string GetCurrentItemName()
     {
+      if (chatMode)
+      {
+        return chatBrowser.CurrentItemName;
+      }
       if (archiveMode)
       {
         return archiveBrowser.CurrentItemName;
@@ -3111,6 +3268,7 @@ editBox.Focus();*/
   internal sealed class BrowserHistoryEntry
   {
     public bool IsArchive { get; set; }
+    public bool IsChats { get; set; }
     public bool IsGedcom { get; set; }
     public bool IsDataSet { get; set; }
     public bool IsCompound { get; set; }
@@ -3122,11 +3280,12 @@ editBox.Focus();*/
     {
       return other != null &&
         IsArchive == other.IsArchive &&
+        IsChats == other.IsChats &&
         IsGedcom == other.IsGedcom &&
         IsDataSet == other.IsDataSet &&
         IsCompound == other.IsCompound &&
         string.Equals(Location, other.Location, StringComparison.OrdinalIgnoreCase) &&
-        (!(IsArchive || IsGedcom || IsDataSet || IsCompound) || string.Equals(InternalPath ?? string.Empty, other.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+        (!(IsArchive || IsGedcom || IsDataSet || IsCompound || IsChats) || string.Equals(InternalPath ?? string.Empty, other.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase));
     }
   }
 

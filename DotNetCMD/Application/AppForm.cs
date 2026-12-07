@@ -22,6 +22,8 @@ namespace DotNetCommander
         private readonly CommandService commandService = new CommandService();
         private readonly Dictionary<FileBrowser, Dictionary<string, string>> browserDrivePaths = new Dictionary<FileBrowser, Dictionary<string, string>>();
         private readonly Dictionary<FileBrowser, ToolStripButton> archiveDeviceButtons = new Dictionary<FileBrowser, ToolStripButton>();
+        private const string AiChatsDeviceTag = "ai-chats:";
+        private ToolStripButton aiChatsDeviceButton;
         private QuickViewControl quickViewControl;
         private int quickViewGeneration;
         private bool quickViewEnabled;
@@ -58,6 +60,8 @@ namespace DotNetCommander
             fileBrowserRight.ArchiveDeviceChanged += FileBrowser_ArchiveDeviceChanged;
             fileBrowserLeft.FeedToPanelRequested += FileBrowser_FeedToPanelRequested;
             fileBrowserRight.FeedToPanelRequested += FileBrowser_FeedToPanelRequested;
+            fileBrowserLeft.ChatConversationActivated += FileBrowser_ChatConversationActivated;
+            fileBrowserRight.ChatConversationActivated += FileBrowser_ChatConversationActivated;
 
             functionModifierLabel = new ToolStripLabel
             {
@@ -98,6 +102,16 @@ namespace DotNetCommander
              * Laufwerke Hinzufügen
              */
             OS.GetDriverToolList(toolStripDrivers,toolStripButton_Click);
+            aiChatsDeviceButton = new ToolStripButton(Language.getString("aiChatsMenu"))
+            {
+                Name = "aiChatsDevice",
+                Tag = AiChatsDeviceTag,
+                DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
+                Image = SystemIcons.Application.ToBitmap(),
+                ToolTipText = Language.getString("aiChatsMenu")
+            };
+            aiChatsDeviceButton.Click += toolStripButton_Click;
+            toolStripDrivers.Items.Add(aiChatsDeviceButton);
             ApplyUiSettings();
 
             AppForm_Resize(this, EventArgs.Empty);
@@ -143,6 +157,11 @@ namespace DotNetCommander
             CreateViewMenu(this.ansichtToolStripMenuItem1);
             CreateToolsMenu(this.toolsToolStripMenuItem);
             CreateHelpMenu(this.helpToolStripMenuItem);
+            if (aiChatsDeviceButton != null)
+            {
+                aiChatsDeviceButton.Text = Language.getString("aiChatsMenu");
+                aiChatsDeviceButton.ToolTipText = aiChatsDeviceButton.Text;
+            }
 
             UpdateCommandButtonLabels(GetRelevantModifiers(Control.ModifierKeys));
             toolStripTextBoxCommand.ToolTipText = Language.getString("commandLineToolTip");
@@ -219,6 +238,9 @@ namespace DotNetCommander
             searchItem.ShortcutKeys = Keys.Alt | Keys.F7;
             parent.DropDownItems.Add(searchItem);
             parent.DropDownItems.Add(CreateMenuItem("aiOrganizerMenu", OpenAiOrganizer));
+            ToolStripMenuItem chatsItem = CreateMenuItem("aiChatsMenu", OpenAiChats);
+            chatsItem.ShortcutKeys = Keys.Control | Keys.Alt | Keys.H;
+            parent.DropDownItems.Add(chatsItem);
             parent.DropDownItems.Add(new ToolStripSeparator());
             parent.DropDownItems.Add(CreateMenuItem("vectorIndexFolderMenu", OpenVectorIndex));
             parent.DropDownItems.Add(CreateMenuItem("semanticSearchMenu", OpenSemanticSearch));
@@ -282,6 +304,11 @@ namespace DotNetCommander
 
         private void Edit_Rename(object sender, EventArgs e)
         {
+            if (lastFileBrowser?.IsChatMode == true)
+            {
+                lastFileBrowser.RenameChatSelection();
+                return;
+            }
             commandService.RenameSelection(lastFileBrowser);
         }
 
@@ -293,6 +320,11 @@ namespace DotNetCommander
         private void Edit_NewFileInline(object sender, EventArgs e)
         {
             FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
+            if (source?.IsChatMode == true)
+            {
+                source.CreateChatConversation();
+                return;
+            }
             commandService.CreateNewFileInline(source, this, source?.GetCurrentItemName());
         }
 
@@ -343,6 +375,11 @@ namespace DotNetCommander
         private void toolStripButton_Click(object sender, EventArgs e)
         {
             ToolStripButton Button = (ToolStripButton)sender;
+            if (string.Equals(Button.Tag as string, AiChatsDeviceTag, StringComparison.Ordinal))
+            {
+                OpenAiChats(sender, e);
+                return;
+            }
             if (Button.Tag is ArchiveDeviceTag archiveDevice)
             {
                 lastFileBrowser = archiveDevice.Browser;
@@ -529,6 +566,11 @@ namespace DotNetCommander
                 OpenSearch(null, null);
                 return true;
             }
+            else if (keyData == (Keys.Control | Keys.Alt | Keys.H))
+            {
+                OpenAiChats(null, null);
+                return true;
+            }
              else if (keyData == Keys.F8)
              {
                  Button_Delete(null, null);
@@ -622,6 +664,11 @@ namespace DotNetCommander
      */
     private void Button_View(object sender, EventArgs e)
     {
+        if (lastFileBrowser?.IsChatMode == true)
+        {
+            FileBrowser_ChatConversationActivated(lastFileBrowser, EventArgs.Empty);
+            return;
+        }
         Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
         if (modifiers == Keys.Control)
         {
@@ -702,6 +749,12 @@ namespace DotNetCommander
         {
             FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
             Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
+            if (source?.IsChatMode == true)
+            {
+                if (modifiers == Keys.Shift) source.RenameChatSelection();
+                else if (modifiers == Keys.None) source.MoveChatSelection();
+                return;
+            }
             if (modifiers == Keys.Shift)
             {
                 commandService.RenameSelection(source);
@@ -719,7 +772,9 @@ namespace DotNetCommander
             Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
             if (modifiers == Keys.None)
             {
-                commandService.CreateFolder(lastFileBrowser, this);
+                FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
+                if (source?.IsChatMode == true) source.CreateChatFolder();
+                else commandService.CreateFolder(source, this);
             }
             else if (modifiers == Keys.Alt)
             {
@@ -758,6 +813,40 @@ namespace DotNetCommander
             {
                 fileBrowserLeft?.RefreshCurrentDirectory();
                 fileBrowserRight?.RefreshCurrentDirectory();
+            }
+        }
+
+        private void OpenAiChats(object sender, EventArgs e)
+        {
+            FileBrowser target = lastFileBrowser ?? fileBrowserLeft;
+            lastFileBrowser = target;
+            target.EnterChats();
+            fileBrowser_PathChange(target, target.DisplayLocation);
+        }
+
+        private void FileBrowser_ChatConversationActivated(object sender, EventArgs e)
+        {
+            if (sender is not FileBrowser source || string.IsNullOrWhiteSpace(source.SelectedChatConversationPath))
+                return;
+
+            try
+            {
+                string conversationPath = source.SelectedChatConversationPath;
+                FileBrowser adjacent = GetPassiveBrowser(source);
+                var chat = new FormAiChat(source.ChatStore, conversationPath, () =>
+                    adjacent != null && !adjacent.IsVirtualMode && Directory.Exists(adjacent.CurrentPath)
+                        ? adjacent.CurrentPath : null);
+                chat.ConversationChanged += (_, __) =>
+                {
+                    if (!source.IsDisposed) source.RefreshChats();
+                };
+                chat.Show(this);
+            }
+            catch (Exception ex)
+            {
+                LogService.LogException("AppForm.FileBrowser_ChatConversationActivated", ex);
+                MessageBox.Show(this, string.Format(Language.getString("aiChatsOpenErrorFormat"), ex.Message),
+                    Language.getString("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -814,6 +903,20 @@ namespace DotNetCommander
 
             if (functionModifierLabel != null)
                 functionModifierLabel.Text = GetModifierLabelText(relevantModifiers);
+            if (lastFileBrowser?.IsChatMode == true)
+            {
+                SetFunctionButtonText(quickViewButton, relevantModifiers == Keys.None ? "F2 " + Language.getString("quickView") : string.Empty);
+                SetFunctionButtonText(viewButton, relevantModifiers == Keys.None ? "F3 " + Language.getString("ChatOpen") : string.Empty);
+                SetFunctionButtonText(editButton, relevantModifiers == Keys.Shift ? "F4 " + Language.getString("ChatNewConversation") : string.Empty);
+                SetFunctionButtonText(copyButton, string.Empty);
+                SetFunctionButtonText(moveButton, relevantModifiers == Keys.Shift
+                    ? "F6 " + Language.getString("ChatRename")
+                    : relevantModifiers == Keys.None ? "F6 " + Language.getString("ChatMove") : string.Empty);
+                SetFunctionButtonText(newFolderButton, relevantModifiers == Keys.None ? "F7 " + Language.getString("ChatNewFolder") : string.Empty);
+                SetFunctionButtonText(deleteButton, string.Empty);
+                UpdateStatusHint(relevantModifiers);
+                return;
+            }
             if (quickViewButton != null)
                 SetFunctionButtonText(quickViewButton, GetQuickViewButtonText(relevantModifiers));
             if (viewButton != null)
@@ -1035,6 +1138,11 @@ namespace DotNetCommander
 
             int generation = ++quickViewGeneration;
             FileBrowser sourceBrowser = lastFileBrowser ?? fileBrowserLeft;
+            if (sourceBrowser?.IsChatMode == true)
+            {
+                quickViewControl.DisplayChatPreview(sourceBrowser.SelectedChatPreviewText);
+                return;
+            }
             string compoundStreamPath = null;
             if (sourceBrowser?.IsGedcomMode == true)
             {
@@ -1121,6 +1229,11 @@ namespace DotNetCommander
             int found = 0;
             foreach (ToolStripButton item in toolStripDrivers.Items)
             {
+                if (string.Equals(item.Tag as string, AiChatsDeviceTag, StringComparison.Ordinal))
+                {
+                    item.Checked = browser.IsChatMode;
+                    continue;
+                }
                 if (item.Tag is ArchiveDeviceTag archiveDevice)
                 {
                     item.Checked = browser.IsArchiveMode && archiveDevice.Browser == browser;
@@ -1176,6 +1289,7 @@ namespace DotNetCommander
 
             UpdateStatusHint();
             UpdateCommandLinePrompt();
+            UpdateCommandButtonLabels(GetRelevantModifiers(Control.ModifierKeys));
         }
 
         private void FileBrowser_ArchiveDeviceChanged(object sender, ArchiveDeviceChangedEventArgs e)
@@ -1752,6 +1866,7 @@ namespace DotNetCommander
                 new KeyboardHelpItem("Shift+F6", Language.getString("rename")),
                 new KeyboardHelpItem("F7", Language.getString("newFolder")),
                 new KeyboardHelpItem("Alt+F7", Language.getString("search")),
+                new KeyboardHelpItem("Ctrl+Alt+H", Language.getString("aiChatsMenu")),
                 new KeyboardHelpItem("F8", Language.getString("delete")),
                 new KeyboardHelpItem("Num *", Language.getString("helpInvertPhysicalSelection")),
                 new KeyboardHelpItem("Num +", Language.getString("helpSelectByMask")),
