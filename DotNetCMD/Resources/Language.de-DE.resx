@@ -213,6 +213,21 @@
   <data name="roadmap" xml:space="preserve">
     <value>Roadmap</value>
   </data>
+  <data name="checkForUpdates" xml:space="preserve">
+    <value>Nach Updates suchen...</value>
+  </data>
+  <data name="updateAvailableFormat" xml:space="preserve">
+    <value>Eine neue Version {0} ist verfügbar (aktuelle Version: {1}).</value>
+  </data>
+  <data name="updateOpenReleasesQuestion" xml:space="preserve">
+    <value>Release-Seite öffnen?</value>
+  </data>
+  <data name="updateUpToDateFormat" xml:space="preserve">
+    <value>Sie verwenden die neueste Version ({0}).</value>
+  </data>
+  <data name="updateCheckFailedFormat" xml:space="preserve">
+    <value>Update-Prüfung fehlgeschlagen: {0}</value>
+  </data>
   <data name="quickView" xml:space="preserve">
     <value>Schnellansicht</value>
   </data>

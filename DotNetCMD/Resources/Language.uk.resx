@@ -213,6 +213,21 @@
   <data name="roadmap" xml:space="preserve">
     <value>Дорожня карта</value>
   </data>
+  <data name="checkForUpdates" xml:space="preserve">
+    <value>Перевірити оновлення...</value>
+  </data>
+  <data name="updateAvailableFormat" xml:space="preserve">
+    <value>Доступна нова версія {0} (поточна версія: {1}).</value>
+  </data>
+  <data name="updateOpenReleasesQuestion" xml:space="preserve">
+    <value>Відкрити сторінку релізів?</value>
+  </data>
+  <data name="updateUpToDateFormat" xml:space="preserve">
+    <value>Ви використовуєте останню версію ({0}).</value>
+  </data>
+  <data name="updateCheckFailedFormat" xml:space="preserve">
+    <value>Не вдалося перевірити оновлення: {0}</value>
+  </data>
   <data name="quickView" xml:space="preserve">
     <value>Швидкий перегляд</value>
   </data>

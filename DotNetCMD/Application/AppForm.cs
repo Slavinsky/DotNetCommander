@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -39,6 +40,7 @@ namespace DotNetCommander
         private readonly List<string> commandHistory = new List<string>();
         private int commandHistoryIndex;
         private string commandHistoryDraft = string.Empty;
+        private bool isCheckingForUpdates;
         private static readonly bool ShowMemoryUsageInTitle = false;
 
         public AppForm()
@@ -255,6 +257,8 @@ namespace DotNetCommander
             parent.DropDownItems.Add(CreateMenuItem("readme", OpenReadme));
             parent.DropDownItems.Add(CreateMenuItem("changeLog", OpenChangeLog));
             parent.DropDownItems.Add(CreateMenuItem("roadmap", OpenRoadmap));
+            parent.DropDownItems.Add(new ToolStripSeparator());
+            parent.DropDownItems.Add(CreateMenuItem("checkForUpdates", CheckForUpdates));
             parent.DropDownItems.Add(new ToolStripSeparator());
             parent.DropDownItems.Add(CreateMenuItem("about", OpenAbout));
         }
@@ -1723,6 +1727,86 @@ namespace DotNetCommander
             using (FormAbout aboutForm = new FormAbout())
             {
                 aboutForm.ShowDialog(this);
+            }
+        }
+
+        private async void CheckForUpdates(object sender, EventArgs e)
+        {
+            if (isCheckingForUpdates)
+            {
+                return;
+            }
+
+            isCheckingForUpdates = true;
+            UseWaitCursor = true;
+            try
+            {
+                Version currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0);
+                UpdateCheckResult result = await new UpdateCheckService().CheckAsync(currentVersion);
+                if (!IsDisposed)
+                {
+                    ShowUpdateCheckResult(result);
+                }
+            }
+            finally
+            {
+                isCheckingForUpdates = false;
+                if (!IsDisposed)
+                {
+                    UseWaitCursor = false;
+                }
+            }
+        }
+
+        private void ShowUpdateCheckResult(UpdateCheckResult result)
+        {
+            string title = Language.getString("checkForUpdates");
+            switch (result.Status)
+            {
+                case UpdateCheckStatus.UpdateAvailable:
+                    string message = string.Format(Language.getString("updateAvailableFormat"), result.LatestVersion, result.CurrentVersion);
+                    if (!string.IsNullOrWhiteSpace(result.ReleaseName))
+                    {
+                        message += Environment.NewLine + Environment.NewLine + result.ReleaseName;
+                    }
+
+                    message += Environment.NewLine + Environment.NewLine + Language.getString("updateOpenReleasesQuestion");
+                    DialogResult openReleases = MessageBox.Show(this, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                    if (openReleases == DialogResult.Yes)
+                    {
+                        OpenReleasesPage(result.ReleaseUrl);
+                    }
+
+                    break;
+
+                case UpdateCheckStatus.UpToDate:
+                    MessageBox.Show(this, string.Format(Language.getString("updateUpToDateFormat"), result.CurrentVersion), title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    break;
+
+                default:
+                    MessageBox.Show(this, string.Format(Language.getString("updateCheckFailedFormat"), result.ErrorMessage), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    break;
+            }
+        }
+
+        private void OpenReleasesPage(string url)
+        {
+            string target = string.IsNullOrWhiteSpace(url) ? UpdateCheckService.ReleasesPageUrl : url;
+            if (!Uri.TryCreate(target, UriKind.Absolute, out Uri uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            {
+                MessageBox.Show(this, string.Format(Language.getString("updateCheckFailedFormat"), target), Language.getString("checkForUpdates"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (Exception exception)
+            {
+                LogService.LogException("UpdateCheck.OpenReleasesPage", exception);
+                MessageBox.Show(this, string.Format(Language.getString("updateCheckFailedFormat"), exception.Message), Language.getString("checkForUpdates"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
