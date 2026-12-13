@@ -9,7 +9,7 @@ A functional Windows-first file manager with its own Quick View, built-in editor
 Current active build:
 - `Commander.NET.csproj`
 - `net8.0-windows10.0.22621.0`
-- version `1.9.0`
+- version `1.11.1`
 
 ## Key Features
 
