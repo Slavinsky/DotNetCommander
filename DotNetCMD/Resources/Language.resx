@@ -495,6 +495,9 @@
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Copy in place</value>
   </data>
+  <data name="addressBarHistory" xml:space="preserve"><value>Recent locations</value></data>
+  <data name="addressBarHistoryEmpty" xml:space="preserve"><value>No previous locations</value></data>
+  <data name="addressBarGo" xml:space="preserve"><value>Go to entered path</value></data>
   <data name="helpRefreshActivePanel" xml:space="preserve">
     <value>Refresh active panel</value>
   </data>
@@ -1529,4 +1532,29 @@ Esc - Close editor</value></data>
   <data name="chatError" xml:space="preserve"><value>The operation failed. Check the server, selected model or storage and try again.</value></data>
   <data name="chatCloseHelp" xml:space="preserve"><value>Close the window and cancel generation</value></data>
   <data name="chatSaveCopy" xml:space="preserve"><value>Save as copy</value></data>
+  <data name="favoritesTitle" xml:space="preserve"><value>Favorite directories</value></data>
+  <data name="favoritesEmpty" xml:space="preserve"><value>No directories</value></data>
+  <data name="favoritesSpecial" xml:space="preserve"><value>Special folders</value></data>
+  <data name="favoritesAppFolders" xml:space="preserve"><value>Application</value></data>
+  <data name="favoritesProgramFolder" xml:space="preserve"><value>Program folder</value></data>
+  <data name="favoritesConfigFolder" xml:space="preserve"><value>Settings folder</value></data>
+  <data name="favoritesWindowsFolders" xml:space="preserve"><value>Windows folders</value></data>
+  <data name="favoritesDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="favoritesEnvironment" xml:space="preserve"><value>Environment variables</value></data>
+  <data name="favoritesAddCurrent" xml:space="preserve"><value>Add current directory</value></data>
+  <data name="favoritesConfigure" xml:space="preserve"><value>Configure favorite directories</value></data>
+  <data name="favoritesDuplicate" xml:space="preserve"><value>This directory is already in favorites.</value></data>
+  <data name="favoritesUnavailable" xml:space="preserve"><value>The directory is unavailable: {0}</value></data>
+  <data name="favoritesSaveError" xml:space="preserve"><value>Favorites could not be saved.</value></data>
+  <data name="favoritesInvalidData" xml:space="preserve"><value>Saved favorites are invalid. Existing data was preserved.</value></data>
+  <data name="favoritesName" xml:space="preserve"><value>Name</value></data>
+  <data name="favoritesPath" xml:space="preserve"><value>Path</value></data>
+  <data name="favoritesUp" xml:space="preserve"><value>Up</value></data>
+  <data name="favoritesDown" xml:space="preserve"><value>Down</value></data>
+  <data name="favoritesRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="favoritesOK" xml:space="preserve"><value>OK</value></data>
+  <data name="favoritesCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="favoritesInvalidEntry" xml:space="preserve"><value>Enter a name and an absolute path; duplicate paths are not allowed.</value></data>
+  <data name="favoritesWindowsMy" xml:space="preserve"><value>My folders</value></data>
+  <data name="favoritesWindowsCommon" xml:space="preserve"><value>Common folders</value></data>
 </root>

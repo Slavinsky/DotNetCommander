@@ -328,6 +328,9 @@
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Копіювати в цій же панелі</value>
   </data>
+  <data name="addressBarHistory" xml:space="preserve"><value>Недавні переходи</value></data>
+  <data name="addressBarHistoryEmpty" xml:space="preserve"><value>Попередніх переходів немає</value></data>
+  <data name="addressBarGo" xml:space="preserve"><value>Перейти за введеним шляхом</value></data>
   <data name="helpRefreshActivePanel" xml:space="preserve">
     <value>Оновити активну панель</value>
   </data>
@@ -1417,4 +1420,29 @@ Esc - Закрити редактор</value></data>
   <data name="chatError" xml:space="preserve"><value>Операція завершилася помилкою. Перевірте сервер, модель або сховище й повторіть.</value></data>
   <data name="chatCloseHelp" xml:space="preserve"><value>Закрити вікно та скасувати генерацію</value></data>
   <data name="chatSaveCopy" xml:space="preserve"><value>Зберегти як копію</value></data>
+  <data name="favoritesTitle" xml:space="preserve"><value>Обрані каталоги</value></data>
+  <data name="favoritesEmpty" xml:space="preserve"><value>Список порожній</value></data>
+  <data name="favoritesSpecial" xml:space="preserve"><value>Спеціальні теки</value></data>
+  <data name="favoritesAppFolders" xml:space="preserve"><value>Програма</value></data>
+  <data name="favoritesProgramFolder" xml:space="preserve"><value>Тека програми</value></data>
+  <data name="favoritesConfigFolder" xml:space="preserve"><value>Тека налаштувань</value></data>
+  <data name="favoritesWindowsFolders" xml:space="preserve"><value>Теки Windows</value></data>
+  <data name="favoritesDownloads" xml:space="preserve"><value>Завантаження</value></data>
+  <data name="favoritesEnvironment" xml:space="preserve"><value>Змінні середовища</value></data>
+  <data name="favoritesAddCurrent" xml:space="preserve"><value>Додати поточний каталог</value></data>
+  <data name="favoritesConfigure" xml:space="preserve"><value>Налаштування обраних каталогів</value></data>
+  <data name="favoritesDuplicate" xml:space="preserve"><value>Цей каталог уже є в обраних.</value></data>
+  <data name="favoritesUnavailable" xml:space="preserve"><value>Каталог недоступний: {0}</value></data>
+  <data name="favoritesSaveError" xml:space="preserve"><value>Не вдалося зберегти обрані каталоги.</value></data>
+  <data name="favoritesInvalidData" xml:space="preserve"><value>Збережені дані обраних каталогів некоректні. Дані збережено без змін.</value></data>
+  <data name="favoritesName" xml:space="preserve"><value>Назва</value></data>
+  <data name="favoritesPath" xml:space="preserve"><value>Шлях</value></data>
+  <data name="favoritesUp" xml:space="preserve"><value>Вгору</value></data>
+  <data name="favoritesDown" xml:space="preserve"><value>Вниз</value></data>
+  <data name="favoritesRemove" xml:space="preserve"><value>Видалити</value></data>
+  <data name="favoritesOK" xml:space="preserve"><value>Гаразд</value></data>
+  <data name="favoritesCancel" xml:space="preserve"><value>Скасувати</value></data>
+  <data name="favoritesInvalidEntry" xml:space="preserve"><value>Вкажіть назву та абсолютний шлях; дублікати шляхів не дозволені.</value></data>
+  <data name="favoritesWindowsMy" xml:space="preserve"><value>Мої теки</value></data>
+  <data name="favoritesWindowsCommon" xml:space="preserve"><value>Спільні теки</value></data>
 </root>

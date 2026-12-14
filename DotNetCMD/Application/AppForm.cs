@@ -360,6 +360,9 @@ namespace DotNetCommander
              */
             String startPath = OS.GetStartPath();
 
+            fileBrowserRight.RestoreRecentLocations(Properties.Settings.Default.RightBrowserRecentLocations);
+            fileBrowserLeft.RestoreRecentLocations(Properties.Settings.Default.LeftBrowserRecentLocations);
+
             if (Properties.Settings.Default.RightBrowserLastPath.Length > 0 && FileSystemService.DirectoryExists(Properties.Settings.Default.RightBrowserLastPath))
                 fileBrowserRight.browseTo(Properties.Settings.Default.RightBrowserLastPath);
             else
@@ -435,6 +438,16 @@ namespace DotNetCommander
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == (Keys.Control | Keys.D))
+            {
+                (lastFileBrowser ?? fileBrowserLeft).ShowFavorites();
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.Shift | Keys.D))
+            {
+                FavoriteDirectories.Configure(this);
+                return true;
+            }
             // Обработка горячих клавиш
             if (keyData == (Keys.Control | Keys.PageUp))
             {
@@ -1367,6 +1380,8 @@ namespace DotNetCommander
       SaveWindowBounds();
       Properties.Settings.Default.LeftBrowserLastPath = fileBrowserLeft.CurrentPath;
       Properties.Settings.Default.RightBrowserLastPath = fileBrowserRight.CurrentPath;
+      Properties.Settings.Default.LeftBrowserRecentLocations = fileBrowserLeft.SaveRecentLocations();
+      Properties.Settings.Default.RightBrowserRecentLocations = fileBrowserRight.SaveRecentLocations();
       Properties.Settings.Default.LeftBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[fileBrowserLeft]);
       Properties.Settings.Default.RightBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[fileBrowserRight]);
       Properties.Settings.Default.Save();

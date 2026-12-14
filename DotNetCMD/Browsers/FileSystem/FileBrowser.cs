@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Data;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Windows.Forms;
 using System.IO;
 using System.IO.Enumeration;
@@ -48,6 +49,7 @@ namespace DotNetCommander
     private readonly ChatBrowser chatBrowser;
     private bool chatMode;
     private readonly List<BrowserHistoryEntry> navigationHistory = new List<BrowserHistoryEntry>();
+    private readonly List<BrowserHistoryEntry> recentLocations = new List<BrowserHistoryEntry>();
     private int navigationHistoryIndex = -1;
     private bool navigatingHistory;
     private bool suppressArchiveHistory;
@@ -218,6 +220,8 @@ namespace DotNetCommander
       // Addressbar
       addressBarCurrentPath.ButtonClick += new EventHandler(addressBar_ButtonClick);
       addressBarCurrentPath.BackClick += async (_, __) => await NavigateBackAsync();
+      addressBarCurrentPath.HistoryClick += ShowNavigationHistory;
+      addressBarCurrentPath.FavoritesClick += (_, __) => ShowFavorites();
       addressBarCurrentPath.ParentClick += (_, __) => NavigateParent();
       addressBarCurrentPath.RefreshClick += (_, __) => RefreshCurrentDirectory();
       browserView.ColumnClick += browserView_ColumnClick;
@@ -442,9 +446,73 @@ namespace DotNetCommander
         return false;
       }
 
+      return await NavigateHistoryAsync(navigationHistoryIndex - 1);
+    }
+
+    private void ShowNavigationHistory(object sender, EventArgs e)
+    {
+      if (sender is not Control anchor)
+        return;
+
+      var menu = new ContextMenuStrip();
+      BrowserHistoryEntry current = navigationHistoryIndex >= 0 && navigationHistoryIndex < navigationHistory.Count
+        ? navigationHistory[navigationHistoryIndex] : null;
+      foreach (BrowserHistoryEntry entry in recentLocations)
+      {
+        if (entry.IsSameLocation(current))
+          continue;
+        string label = entry.Location;
+        if (!string.IsNullOrEmpty(entry.InternalPath))
+          label += "  ›  " + entry.InternalPath;
+        var item = new ToolStripMenuItem(label.Replace("&", "&&")) { ToolTipText = label };
+        item.Click += async (_, __) => await NavigateRecentAsync(entry);
+        menu.Items.Add(item);
+      }
+
+      if (menu.Items.Count == 0)
+        menu.Items.Add(new ToolStripMenuItem(Language.getString("addressBarHistoryEmpty")) { Enabled = false });
+      // ToolStrip may still use the menu after Closed returns while processing a click.
+      menu.Closed += (_, __) => menu.BeginInvoke((Action)menu.Dispose);
+      menu.Show(anchor, new Point(0, anchor.Height));
+    }
+
+    internal void ShowFavorites()
+    {
+      FavoriteDirectories.ShowMenu(this, addressBarCurrentPath);
+    }
+
+    private async Task<bool> NavigateHistoryAsync(int targetIndex)
+    {
+      if (targetIndex < 0 || targetIndex >= navigationHistory.Count || targetIndex == navigationHistoryIndex)
+        return false;
+
       UpdateCurrentHistorySelection();
       int previousIndex = navigationHistoryIndex;
-      BrowserHistoryEntry target = navigationHistory[--navigationHistoryIndex];
+      navigationHistoryIndex = targetIndex;
+      BrowserHistoryEntry target = navigationHistory[targetIndex];
+      bool navigated = await NavigateHistoryEntryAsync(target);
+      if (!navigated)
+        navigationHistoryIndex = previousIndex;
+      else
+        RememberRecent(target);
+      return navigated;
+    }
+
+    private async Task NavigateRecentAsync(BrowserHistoryEntry target)
+    {
+      UpdateCurrentHistorySelection();
+      if (!await NavigateHistoryEntryAsync(target))
+        return;
+
+      if (navigationHistoryIndex < navigationHistory.Count - 1)
+        navigationHistory.RemoveRange(navigationHistoryIndex + 1, navigationHistory.Count - navigationHistoryIndex - 1);
+      navigationHistory.Add(target.Copy());
+      navigationHistoryIndex = navigationHistory.Count - 1;
+      RememberRecent(target);
+    }
+
+    private async Task<bool> NavigateHistoryEntryAsync(BrowserHistoryEntry target)
+    {
       navigatingHistory = true;
       try
       {
@@ -565,11 +633,6 @@ namespace DotNetCommander
           {
             selectFile(Path.GetFileName(target.SelectedLocation));
           }
-        }
-
-        if (!navigated)
-        {
-          navigationHistoryIndex = previousIndex;
         }
 
         return navigated;
@@ -2072,6 +2135,44 @@ editBox.Focus();*/
 
       navigationHistory.Add(entry);
       navigationHistoryIndex = navigationHistory.Count - 1;
+      RememberRecent(entry);
+    }
+
+    private void RememberRecent(BrowserHistoryEntry entry)
+    {
+      recentLocations.RemoveAll(previous => previous.IsSameLocation(entry));
+      recentLocations.Insert(0, entry.Copy());
+      if (recentLocations.Count > 20)
+        recentLocations.RemoveAt(recentLocations.Count - 1);
+    }
+
+    internal string SaveRecentLocations()
+    {
+      UpdateCurrentHistorySelection();
+      if (navigationHistoryIndex >= 0 && navigationHistoryIndex < navigationHistory.Count)
+        RememberRecent(navigationHistory[navigationHistoryIndex]);
+      return JsonSerializer.Serialize(recentLocations);
+    }
+
+    internal void RestoreRecentLocations(string saved)
+    {
+      if (string.IsNullOrWhiteSpace(saved) || saved.Length > 262144)
+        return;
+      try
+      {
+        var entries = JsonSerializer.Deserialize<List<BrowserHistoryEntry>>(saved);
+        if (entries == null)
+          return;
+        foreach (BrowserHistoryEntry entry in entries.Take(20).Reverse())
+        {
+          if (entry != null && !string.IsNullOrWhiteSpace(entry.Location))
+            RememberRecent(entry);
+        }
+      }
+      catch (JsonException ex)
+      {
+        LogService.LogException("FileBrowser.RestoreRecentLocations", ex);
+      }
     }
 
     private void UpdateCurrentHistorySelection()
@@ -3267,6 +3368,7 @@ editBox.Focus();*/
 
   internal sealed class BrowserHistoryEntry
   {
+    public BrowserHistoryEntry() { }
     public bool IsArchive { get; set; }
     public bool IsChats { get; set; }
     public bool IsGedcom { get; set; }
@@ -3275,6 +3377,8 @@ editBox.Focus();*/
     public string Location { get; set; }
     public string InternalPath { get; set; }
     public string SelectedLocation { get; set; }
+
+    public BrowserHistoryEntry Copy() => (BrowserHistoryEntry)MemberwiseClone();
 
     public bool IsSameLocation(BrowserHistoryEntry other)
     {

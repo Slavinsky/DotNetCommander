@@ -17,6 +17,15 @@
     <Setting Name="RightBrowserLastPath" Type="System.String" Scope="User">
       <Value Profile="(Default)">C:\\</Value>
     </Setting>
+    <Setting Name="FavoriteDirectories" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="LeftBrowserRecentLocations" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="RightBrowserRecentLocations" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="LeftBrowserDrivePaths" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

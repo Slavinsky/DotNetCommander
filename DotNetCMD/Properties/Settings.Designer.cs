@@ -86,6 +86,30 @@ namespace DotNetCommander.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LeftBrowserRecentLocations {
+            get { return ((string)(this["LeftBrowserRecentLocations"])); }
+            set { this["LeftBrowserRecentLocations"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string FavoriteDirectories {
+            get { return ((string)(this["FavoriteDirectories"])); }
+            set { this["FavoriteDirectories"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string RightBrowserRecentLocations {
+            get { return ((string)(this["RightBrowserRecentLocations"])); }
+            set { this["RightBrowserRecentLocations"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string LeftBrowserDrivePaths {
             get {
                 return ((string)(this["LeftBrowserDrivePaths"]));

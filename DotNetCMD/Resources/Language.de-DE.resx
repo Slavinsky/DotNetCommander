@@ -328,6 +328,9 @@
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Am selben Ort kopieren</value>
   </data>
+  <data name="addressBarHistory" xml:space="preserve"><value>Zuletzt besuchte Orte</value></data>
+  <data name="addressBarHistoryEmpty" xml:space="preserve"><value>Keine vorherigen Orte</value></data>
+  <data name="addressBarGo" xml:space="preserve"><value>Zum eingegebenen Pfad wechseln</value></data>
   <data name="helpRefreshActivePanel" xml:space="preserve">
     <value>Aktives Panel aktualisieren</value>
   </data>
@@ -1418,4 +1421,29 @@ Esc - Editor schließen</value></data>
   <data name="chatError" xml:space="preserve"><value>Der Vorgang ist fehlgeschlagen. Prüfen Sie Server, Modell oder Speicher und versuchen Sie es erneut.</value></data>
   <data name="chatCloseHelp" xml:space="preserve"><value>Fenster schließen und Generierung abbrechen</value></data>
   <data name="chatSaveCopy" xml:space="preserve"><value>Als Kopie speichern</value></data>
+  <data name="favoritesTitle" xml:space="preserve"><value>Favorisierte Ordner</value></data>
+  <data name="favoritesEmpty" xml:space="preserve"><value>Keine Ordner</value></data>
+  <data name="favoritesSpecial" xml:space="preserve"><value>Spezielle Ordner</value></data>
+  <data name="favoritesAppFolders" xml:space="preserve"><value>Anwendung</value></data>
+  <data name="favoritesProgramFolder" xml:space="preserve"><value>Programmordner</value></data>
+  <data name="favoritesConfigFolder" xml:space="preserve"><value>Einstellungsordner</value></data>
+  <data name="favoritesWindowsFolders" xml:space="preserve"><value>Windows-Ordner</value></data>
+  <data name="favoritesDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="favoritesEnvironment" xml:space="preserve"><value>Umgebungsvariablen</value></data>
+  <data name="favoritesAddCurrent" xml:space="preserve"><value>Aktuellen Ordner hinzufügen</value></data>
+  <data name="favoritesConfigure" xml:space="preserve"><value>Favorisierte Ordner verwalten</value></data>
+  <data name="favoritesDuplicate" xml:space="preserve"><value>Dieser Ordner ist bereits in den Favoriten.</value></data>
+  <data name="favoritesUnavailable" xml:space="preserve"><value>Der Ordner ist nicht verfügbar: {0}</value></data>
+  <data name="favoritesSaveError" xml:space="preserve"><value>Favoriten konnten nicht gespeichert werden.</value></data>
+  <data name="favoritesInvalidData" xml:space="preserve"><value>Gespeicherte Favoriten sind ungültig. Die Daten wurden nicht verändert.</value></data>
+  <data name="favoritesName" xml:space="preserve"><value>Name</value></data>
+  <data name="favoritesPath" xml:space="preserve"><value>Pfad</value></data>
+  <data name="favoritesUp" xml:space="preserve"><value>Nach oben</value></data>
+  <data name="favoritesDown" xml:space="preserve"><value>Nach unten</value></data>
+  <data name="favoritesRemove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="favoritesOK" xml:space="preserve"><value>OK</value></data>
+  <data name="favoritesCancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="favoritesInvalidEntry" xml:space="preserve"><value>Geben Sie einen Namen und einen absoluten Pfad ein; doppelte Pfade sind nicht erlaubt.</value></data>
+  <data name="favoritesWindowsMy" xml:space="preserve"><value>Meine Ordner</value></data>
+  <data name="favoritesWindowsCommon" xml:space="preserve"><value>Gemeinsame Ordner</value></data>
 </root>

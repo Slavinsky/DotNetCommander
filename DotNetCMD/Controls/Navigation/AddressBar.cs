@@ -11,13 +11,17 @@ namespace DotNetCommander
 {
     public partial class AddressBar : UserControl
     {
+        private const int NavigationWidth = 155;
         private String path = null;
         private TextBox textBoxPath = new TextBox();
+        private readonly Button goButton;
         private readonly FlowLayoutPanel navigationPanel = new FlowLayoutPanel();
         private readonly ToolTip navigationToolTip = new ToolTip();
 
         public event EventHandler ButtonClick;
         public event EventHandler BackClick;
+        public event EventHandler HistoryClick;
+        public event EventHandler FavoritesClick;
         public event EventHandler ParentClick;
         public event EventHandler RefreshClick;
 
@@ -29,6 +33,26 @@ namespace DotNetCommander
             InitializeComponent();
             AutoScaleMode = AutoScaleMode.None;
             ConfigureNavigationControls();
+            goButton = CreateNavigationButton("✓", "addressBarGo");
+            goButton.AccessibleName = Language.getString("addressBarGo");
+            goButton.TabStop = true;
+            goButton.Visible = false;
+            goButton.Click += (sender, e) => SubmitPath();
+            goButton.KeyDown += (sender, e) =>
+            {
+                if (e.KeyCode == Keys.Escape)
+                {
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    HidePathEditor();
+                }
+            };
+            goButton.LostFocus += (sender, e) =>
+            {
+                if (!textBoxPath.Focused)
+                    HidePathEditor();
+            };
+            Controls.Add(goButton);
 
             textBoxPath.Multiline = true;
             textBoxPath.Size = new System.Drawing.Size(0, 0);
@@ -41,7 +65,7 @@ namespace DotNetCommander
             //editBox.BackColor = Color.LightYellow;
             //editBox.BorderStyle = BorderStyle.Fixed3D;
             textBoxPath.Dock = DockStyle.None;
-            textBoxPath.SetBounds(104, 0, Math.Max(0, Width - 104), Height);
+            UpdateEditorBounds();
             textBoxPath.Hide();
             textBoxPath.Text = "";
         }
@@ -51,9 +75,9 @@ namespace DotNetCommander
             flowLayoutAddressBar.BackColor = SystemColors.Window;
             flowLayoutAddressBar.BorderStyle = BorderStyle.FixedSingle;
             flowLayoutAddressBar.Dock = DockStyle.None;
-            flowLayoutAddressBar.Location = new Point(104, 0);
+            flowLayoutAddressBar.Location = new Point(NavigationWidth, 0);
             flowLayoutAddressBar.Padding = new Padding(3, 1, 3, 1);
-            flowLayoutAddressBar.Size = new Size(Math.Max(0, Width - 104), Height);
+            flowLayoutAddressBar.Size = new Size(Math.Max(0, Width - NavigationWidth), Height);
 
             navigationPanel.AutoSize = false;
             navigationPanel.BackColor = SystemColors.Control;
@@ -61,17 +85,28 @@ namespace DotNetCommander
             navigationPanel.FlowDirection = FlowDirection.LeftToRight;
             navigationPanel.Margin = Padding.Empty;
             navigationPanel.Padding = new Padding(1, 1, 0, 1);
-            navigationPanel.Size = new Size(104, Height);
+            navigationPanel.Size = new Size(NavigationWidth, Height);
             navigationPanel.WrapContents = false;
 
             Button backButton = CreateNavigationButton("←", "helpHistoryBack");
+            Button historyButton = CreateNavigationButton("▾", "addressBarHistory");
+            Button favoritesButton = CreateNavigationButton("★", "favoritesTitle");
+            favoritesButton.TabStop = true;
+            favoritesButton.AccessibleName = Language.getString("favoritesTitle");
+            historyButton.Size = new Size(20, 28);
+            historyButton.TabStop = true;
+            historyButton.AccessibleName = Language.getString("addressBarHistory");
             Button parentButton = CreateNavigationButton("↑", "helpNavigateParent");
             Button refreshButton = CreateNavigationButton("↻", "helpRefreshActivePanel");
             backButton.Click += (sender, e) => BackClick?.Invoke(this, e);
+            historyButton.Click += (sender, e) => HistoryClick?.Invoke(sender, e);
+            favoritesButton.Click += (sender, e) => FavoritesClick?.Invoke(sender, e);
             parentButton.Click += (sender, e) => ParentClick?.Invoke(this, e);
             refreshButton.Click += (sender, e) => RefreshClick?.Invoke(this, e);
 
             navigationPanel.Controls.Add(backButton);
+            navigationPanel.Controls.Add(historyButton);
+            navigationPanel.Controls.Add(favoritesButton);
             navigationPanel.Controls.Add(parentButton);
             navigationPanel.Controls.Add(CreateNavigationSeparator());
             navigationPanel.Controls.Add(refreshButton);
@@ -172,26 +207,44 @@ namespace DotNetCommander
         {
             if (e.KeyChar == 13)
             {
-                if(PathChange != null)
-                    PathChange(this,textBoxPath.Text);
-                textBoxPath.Hide();
+                e.Handled = true;
+                SubmitPath();
             }
 
             if (e.KeyChar == 27)
-                textBoxPath.Hide();
+            {
+                e.Handled = true;
+                HidePathEditor();
+            }
         }
 
         private void textBoxPath_FocusOver(object sender, System.EventArgs e)
         {
+            if (!goButton.Focused)
+                HidePathEditor();
+        }
+
+        private void SubmitPath()
+        {
+            string enteredPath = textBoxPath.Text;
+            HidePathEditor();
+            PathChange?.Invoke(this, enteredPath);
+        }
+
+        private void HidePathEditor()
+        {
             textBoxPath.Hide();
+            goButton.Hide();
         }
 
         private void flowLayoutAddressBar_MouseClick(object sender, MouseEventArgs e)
         {
             textBoxPath.Text = path;
+            goButton.Show();
             textBoxPath.Show();
             textBoxPath.SelectAll();
             textBoxPath.BringToFront();
+            goButton.BringToFront();
             textBoxPath.Focus();
         }
 
@@ -221,8 +274,8 @@ namespace DotNetCommander
             base.OnSizeChanged(e);
             navigationPanel.Location = Point.Empty;
             navigationPanel.Height = Height;
-            flowLayoutAddressBar.SetBounds(104, 0, Math.Max(0, Width - 104), Height);
-            textBoxPath.SetBounds(104, 0, Math.Max(0, Width - 104), Height);
+            flowLayoutAddressBar.SetBounds(NavigationWidth, 0, Math.Max(0, Width - NavigationWidth), Height);
+            UpdateEditorBounds();
             foreach (AddressBarButton button in flowLayoutAddressBar.Controls.OfType<AddressBarButton>())
             {
                 ResizePathButton(button);
@@ -234,6 +287,16 @@ namespace DotNetCommander
                 ResizePathSeparator(separator);
             }
             UpdatePathButtonVisibility();
+        }
+
+        private void UpdateEditorBounds()
+        {
+            if (goButton == null)
+                return;
+            int editorWidth = Math.Max(0, Width - NavigationWidth);
+            int buttonWidth = Math.Min(31, editorWidth);
+            textBoxPath.SetBounds(NavigationWidth, 0, editorWidth - buttonWidth, Height);
+            goButton.SetBounds(NavigationWidth + editorWidth - buttonWidth, 0, buttonWidth, Height);
         }
 
         private void ResizePathButton(AddressBarButton button)
