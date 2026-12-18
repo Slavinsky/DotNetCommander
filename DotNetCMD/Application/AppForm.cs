@@ -239,6 +239,9 @@ namespace DotNetCommander
             ToolStripMenuItem searchItem = CreateMenuItem("search", OpenSearch);
             searchItem.ShortcutKeys = Keys.Alt | Keys.F7;
             parent.DropDownItems.Add(searchItem);
+            var compareDirectoriesItem = new ToolStripMenuItem(Language.getString("dcMenu"));
+            compareDirectoriesItem.Click += OpenDirectoryComparison;
+            parent.DropDownItems.Add(compareDirectoriesItem);
             parent.DropDownItems.Add(CreateMenuItem("aiOrganizerMenu", OpenAiOrganizer));
             ToolStripMenuItem chatsItem = CreateMenuItem("aiChatsMenu", OpenAiChats);
             chatsItem.ShortcutKeys = Keys.Control | Keys.Alt | Keys.H;
@@ -249,6 +252,23 @@ namespace DotNetCommander
             parent.DropDownItems.Add(CreateMenuItem("vectorRagMenu", OpenVectorRag));
             parent.DropDownItems.Add(new ToolStripSeparator());
             parent.DropDownItems.Add(CreateMenuItem("options", OpenSettings));
+        }
+
+        private void OpenDirectoryComparison(object sender, EventArgs e)
+        {
+            if (fileBrowserLeft.IsVirtualMode || fileBrowserRight.IsVirtualMode)
+            {
+                MessageBox.Show(this, Language.getString("dcPhysical"), Language.getString("dcTitle"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var selection = fileBrowserLeft.SelectedItems.Concat(fileBrowserRight.SelectedItems).Select(item => item.Name);
+            var window = new FormDirectoryComparison(fileBrowserLeft.CurrentPath, fileBrowserRight.CurrentPath, selection, (isLeft, entry) =>
+            {
+                FileBrowser browser = isLeft ? fileBrowserLeft : fileBrowserRight;
+                browser.browseTo(entry.IsDirectory ? entry.FullPath : Path.GetDirectoryName(entry.FullPath));
+                if (!entry.IsDirectory) browser.selectFile(Path.GetFileName(entry.FullPath));
+            });
+            window.Show(this);
         }
 
         private void CreateHelpMenu(ToolStripMenuItem parent)

@@ -1202,6 +1202,35 @@ Esc - Editor schließen</value></data>
   <data name="properties" xml:space="preserve"><value>Eigenschaften</value></data>
   <data name="shellActionFailedFormat" xml:space="preserve"><value>Shell-Aktion konnte nicht ausgeführt werden: {0}</value></data>
   <data name="shellExecuteFailedFormat" xml:space="preserve"><value>Windows-Shell-Ausführung fehlgeschlagen, Fehlercode {0}.</value></data>
+  <data name="compareAlgorithm" xml:space="preserve"><value>Algorithmus:</value></data>
+  <data name="compareSettingsTitle" xml:space="preserve"><value>Textvergleich</value></data>
+  <data name="compareSettingsIntro" xml:space="preserve"><value>Standardalgorithmus und optionale lokale Statistik auswählen.</value></data>
+  <data name="compareStatistics" xml:space="preserve"><value>Lokale Vergleichsstatistik erfassen</value></data>
+  <data name="compareStatisticsHint" xml:space="preserve"><value>Nur Größen, Zeiten und Anzahlen werden lokal gespeichert, keine Dateinamen, Pfade oder Inhalte.</value></data>
+  <data name="compareStatisticsClear" xml:space="preserve"><value>Statistik löschen</value></data>
+  <data name="compareStatisticsPath" xml:space="preserve"><value>Statistikdatei</value></data>
+  <data name="compareStatisticsCleared" xml:space="preserve"><value>Lokale Statistik gelöscht.</value></data>
+  <data name="compareRescan" xml:space="preserve"><value>Erneut vergleichen</value></data>
+  <data name="compareCancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="compareCancelled" xml:space="preserve"><value>Vergleich abgebrochen.</value></data>
+  <data name="compareWrap" xml:space="preserve"><value>Zeilen umbrechen</value></data>
+  <data name="compareAnchorMenu" xml:space="preserve"><value>Manuelle Zuordnung</value></data>
+  <data name="compareAnchorSet" xml:space="preserve"><value>Anker setzen</value></data>
+  <data name="compareAnchorDelete" xml:space="preserve"><value>Anker löschen</value></data>
+  <data name="compareAnchorShow" xml:space="preserve"><value>Zuordnung anzeigen</value></data>
+  <data name="compareAnchorNext" xml:space="preserve"><value>Nächster Anker</value></data>
+  <data name="compareAnchorPrevious" xml:space="preserve"><value>Vorheriger Anker</value></data>
+  <data name="compareAnchorClear" xml:space="preserve"><value>Alle Anker löschen</value></data>
+  <data name="compareAnchorInvalid" xml:space="preserve"><value>Anker müssen eindeutig sein und auf beiden Seiten dieselbe Reihenfolge haben.</value></data>
+  <data name="compareAnchorPending" xml:space="preserve"><value>Wählen Sie eine Zeile auf der anderen Seite.</value></data>
+  <data name="compareAnchorDirty" xml:space="preserve"><value>Anker geändert. Zum Anwenden erneut vergleichen.</value></data>
+  <data name="compareFilesChanged" xml:space="preserve"><value>Die Dateien wurden geändert. Alte Anker wurden entfernt; bitte erneut setzen.</value></data>
+  <data name="compareFallback" xml:space="preserve"><value>Classic vergleicht nach Position, da das LCS-Limit überschritten wurde.</value></data>
+  <data name="compareLimit" xml:space="preserve"><value>Grenze überschritten: 16 MiB pro Datei, 200.000 Zeilen insgesamt, 16.384 Zeichen pro Zeile oder Algorithmusspeicher. Das Ergebnis ist unvollständig.</value></data>
+  <data name="compareTimeout" xml:space="preserve"><value>Der Vergleich wurde nach 30 Sekunden abgebrochen.</value></data>
+  <data name="compareUnknownAlgorithm" xml:space="preserve"><value>Unbekannter Standardalgorithmus; Classic wird verwendet.</value></data>
+  <data name="compareLeftScroll" xml:space="preserve"><value>Linken Text horizontal scrollen</value></data>
+  <data name="compareRightScroll" xml:space="preserve"><value>Rechten Text horizontal scrollen</value></data>
   <data name="compareWindowTitle" xml:space="preserve"><value>Dateien vergleichen</value></data>
   <data name="compareWindowTitleFormat" xml:space="preserve"><value>Vergleich: {0} / {1}</value></data>
   <data name="compareLoading" xml:space="preserve"><value>Vergleich wird geladen...</value></data>
@@ -1446,4 +1475,99 @@ Esc - Editor schließen</value></data>
   <data name="favoritesInvalidEntry" xml:space="preserve"><value>Geben Sie einen Namen und einen absoluten Pfad ein; doppelte Pfade sind nicht erlaubt.</value></data>
   <data name="favoritesWindowsMy" xml:space="preserve"><value>Meine Ordner</value></data>
   <data name="favoritesWindowsCommon" xml:space="preserve"><value>Gemeinsame Ordner</value></data>
+  <data name="dcTitle" xml:space="preserve"><value>Ordner vergleichen und synchronisieren</value></data>
+  <data name="dcMenu" xml:space="preserve"><value>Ordner vergleichen...</value></data>
+  <data name="dcPhysical" xml:space="preserve"><value>Öffnen Sie zuerst physische Ordner in beiden Fenstern.</value></data>
+  <data name="dcSameRoots" xml:space="preserve"><value>Beide Fenster zeigen denselben Ordner. Wählen Sie zwei verschiedene Ordner.</value></data>
+  <data name="dcInvalidPath" xml:space="preserve"><value>Ungültiger Ordnerpfad:</value></data>
+  <data name="dcRecursive" xml:space="preserve"><value>Unterordner einbeziehen</value></data>
+  <data name="dcSelectedOnly" xml:space="preserve"><value>Nur ausgewählte Elemente</value></data>
+  <data name="dcFilterHint" xml:space="preserve"><value>Ergebnisse filtern</value></data>
+  <data name="dcCompare" xml:space="preserve"><value>Vergleichen</value></data>
+  <data name="dcStop" xml:space="preserve"><value>Stoppen</value></data>
+  <data name="dcReview" xml:space="preserve"><value>Plan prüfen</value></data>
+  <data name="dcConfirm" xml:space="preserve"><value>Bestätigen und kopieren</value></data>
+  <data name="dcResults" xml:space="preserve"><value>Kopierergebnisse</value></data>
+  <data name="dcMethodMeta" xml:space="preserve"><value>Größe und Zeit (2 s)</value></data>
+  <data name="dcMethodSize" xml:space="preserve"><value>Nur Größe</value></data>
+  <data name="dcMethodContent" xml:space="preserve"><value>Dateiinhalt</value></data>
+  <data name="dcAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="dcDifferences" xml:space="preserve"><value>Unterschiede</value></data>
+  <data name="dcMatches" xml:space="preserve"><value>Übereinstimmungen</value></data>
+  <data name="dcErrors" xml:space="preserve"><value>Fehler</value></data>
+  <data name="dcPlanned" xml:space="preserve"><value>Geplant</value></data>
+  <data name="dcLeft" xml:space="preserve"><value>Links</value></data>
+  <data name="dcRight" xml:space="preserve"><value>Rechts</value></data>
+  <data name="dcInclude" xml:space="preserve"><value>Einschlussmasken</value></data>
+  <data name="dcExclude" xml:space="preserve"><value>Ausschlussmasken</value></data>
+  <data name="dcSelectedLtr" xml:space="preserve"><value>Auswahl: links → rechts</value></data>
+  <data name="dcSelectedRtl" xml:space="preserve"><value>Auswahl: rechts → links</value></data>
+  <data name="dcSelectedNone" xml:space="preserve"><value>Auswahl: keine Aktion</value></data>
+  <data name="dcCompareFiles" xml:space="preserve"><value>Ausgewählte Dateien vergleichen</value></data>
+  <data name="dcSuggest" xml:space="preserve"><value>Kopien vorschlagen</value></data>
+  <data name="dcGoLeft" xml:space="preserve"><value>Links öffnen</value></data>
+  <data name="dcGoRight" xml:space="preserve"><value>Rechts öffnen</value></data>
+  <data name="dcRelativePath" xml:space="preserve"><value>Relativer Pfad</value></data>
+  <data name="dcResultReason" xml:space="preserve"><value>Ergebnis / Grund</value></data>
+  <data name="dcAction" xml:space="preserve"><value>Aktion</value></data>
+  <data name="dcStopping" xml:space="preserve"><value>Wird gestoppt; schließen Sie das Fenster nach Abschluss.</value></data>
+  <data name="dcScanning" xml:space="preserve"><value>Suche: </value></data>
+  <data name="dcCancelledScan" xml:space="preserve"><value>Vergleich abgebrochen; Ergebnis unvollständig.</value></data>
+  <data name="dcCompareFailed" xml:space="preserve"><value>Vergleich fehlgeschlagen: </value></data>
+  <data name="dcStale" xml:space="preserve"><value>Optionen geändert; vor dem Kopieren erneut vergleichen.</value></data>
+  <data name="dcFolder" xml:space="preserve"><value>&lt;Ordner&gt;</value></data>
+  <data name="dcCopying" xml:space="preserve"><value>Kopieren: </value></data>
+  <data name="dcCancelled" xml:space="preserve"><value>Abgebrochen</value></data>
+  <data name="dcFinished" xml:space="preserve"><value>Abgeschlossen</value></data>
+  <data name="dcSyncFailed" xml:space="preserve"><value>Synchronisierung fehlgeschlagen: </value></data>
+  <data name="dcNoItem" xml:space="preserve"><value>Auf dieser Seite ist kein Element vorhanden.</value></data>
+  <data name="dcNavigationFailed" xml:space="preserve"><value>Navigation fehlgeschlagen: </value></data>
+  <data name="dcRootsMissing" xml:space="preserve"><value>Beide Ordner müssen zugänglich sein.</value></data>
+  <data name="dcParentUnknown" xml:space="preserve"><value>Der übergeordnete Ordner konnte nicht vollständig durchsucht werden.</value></data>
+  <data name="dcOneSide" xml:space="preserve"><value>Nur auf einer Seite vorhanden.</value></data>
+  <data name="dcTypeConflict" xml:space="preserve"><value>Datei und Ordner haben denselben relativen Pfad.</value></data>
+  <data name="dcBothDirectories" xml:space="preserve"><value>Ordner auf beiden Seiten vorhanden.</value></data>
+  <data name="dcNoLinks" xml:space="preserve"><value>Verknüpfungspunkte werden nicht durchsucht.</value></data>
+  <data name="dcLinkExcluded" xml:space="preserve"><value>Verknüpfungspunkt ist vom Vergleich und der Synchronisierung ausgeschlossen.</value></data>
+  <data name="dcCaseCollision" xml:space="preserve"><value>Namen unterscheiden sich nur in der Großschreibung.</value></data>
+  <data name="dcMetaMatch" xml:space="preserve"><value>Größe und Änderungszeit stimmen überein; Inhalt nicht geprüft.</value></data>
+  <data name="dcMetaDifferent" xml:space="preserve"><value>Größe oder Änderungszeit unterscheiden sich.</value></data>
+  <data name="dcSizeMatch" xml:space="preserve"><value>Größe stimmt überein; Inhalt nicht geprüft.</value></data>
+  <data name="dcSizeDifferent" xml:space="preserve"><value>Größen unterscheiden sich.</value></data>
+  <data name="dcContentSize" xml:space="preserve"><value>Inhalt unterschiedlich: Größe abweichend.</value></data>
+  <data name="dcChangedDuring" xml:space="preserve"><value>Datei wurde während des Vergleichs geändert.</value></data>
+  <data name="dcContentMatch" xml:space="preserve"><value>Inhalt stimmt überein.</value></data>
+  <data name="dcContentMatchTime" xml:space="preserve"><value>Inhalt stimmt überein; Änderungszeit unterscheidet sich.</value></data>
+  <data name="dcContentDifferent" xml:space="preserve"><value>Inhalt unterscheidet sich.</value></data>
+  <data name="dcRootsOverlap" xml:space="preserve"><value>Die Ordner sind identisch oder ineinander verschachtelt.</value></data>
+  <data name="dcCannotSync" xml:space="preserve"><value>Dieses Ergebnis kann nicht synchronisiert werden.</value></data>
+  <data name="dcWrongSource" xml:space="preserve"><value>Quelle gehört nicht zum ausgewählten Ordner.</value></data>
+  <data name="dcSourceChanged" xml:space="preserve"><value>Quelle wurde nach dem Vergleich geändert.</value></data>
+  <data name="dcTargetChanged" xml:space="preserve"><value>Ziel wurde nach dem Vergleich geändert.</value></data>
+  <data name="dcTargetAppeared" xml:space="preserve"><value>Ziel ist nach dem Vergleich erschienen.</value></data>
+  <data name="dcFolderExists" xml:space="preserve"><value>Ordner ist im Ziel bereits vorhanden.</value></data>
+  <data name="dcParentMissing" xml:space="preserve"><value>Übergeordneter Zielordner fehlt.</value></data>
+  <data name="dcTargetFolder" xml:space="preserve"><value>Das Ziel ist ein Ordner.</value></data>
+  <data name="dcCopyFailed" xml:space="preserve"><value>Kopieren fehlgeschlagen.</value></data>
+  <data name="dcCopied" xml:space="preserve"><value>kopiert</value></data>
+  <data name="dcBadRelative" xml:space="preserve"><value>Ungültiger relativer Pfad.</value></data>
+  <data name="dcOutsideRoot" xml:space="preserve"><value>Pfad liegt außerhalb des Stammordners.</value></data>
+  <data name="dcParentUnavailable" xml:space="preserve"><value>Ein übergeordneter Ordner fehlt oder ist nicht zugänglich: </value></data>
+  <data name="dcParentLink" xml:space="preserve"><value>Ein übergeordneter Ordner ist ein Verknüpfungspunkt: </value></data>
+  <data name="dcShownFormat" xml:space="preserve"><value>Angezeigt: {0}/{1}; geplant: {2}; verborgene Aktionen: {3}.</value></data>
+  <data name="dcComparedFormat" xml:space="preserve"><value>Verglichen: {0}; unbekannt: {1}</value></data>
+  <data name="dcPlanFormat" xml:space="preserve"><value>Plan: {0} ↔ {1}; {2} Dateien, {3} Ordner, {4:N0} Bytes, {5} Überschreibungen, {6} verborgen, {7} ungeklärt. Keine Löschungen. Ausführung bestätigen.</value></data>
+  <data name="dcResultFormat" xml:space="preserve"><value>{0}: {1} kopiert, {2} fehlgeschlagen, {3} nicht ausgeführt. Pfade siehe Kopierergebnisse.</value></data>
+  <data name="dcName" xml:space="preserve"><value>Name</value></data>
+  <data name="dcSize" xml:space="preserve"><value>Größe</value></data>
+  <data name="dcDate" xml:space="preserve"><value>Geändert</value></data>
+  <data name="dcCenter" xml:space="preserve"><value>Status / Aktion</value></data>
+  <data name="dcReason" xml:space="preserve"><value>Grund</value></data>
+  <data name="dcOnlyLeft" xml:space="preserve"><value>Nur links</value></data>
+  <data name="dcOnlyRight" xml:space="preserve"><value>Nur rechts</value></data>
+  <data name="dcReverse" xml:space="preserve"><value>Richtung umkehren</value></data>
+  <data name="dcCountsFormat" xml:space="preserve"><value>Übereinstimmungen: {0}; verschieden: {1}; nur links: {2}; nur rechts: {3}; unbekannt/Konflikt: {4}; gemeinsame Ordner: {5}.</value></data>
+  <data name="dcLegend" xml:space="preserve"><value>≈ Metadaten/Größe; = Inhalt; ≠ verschieden; ? unbekannt; → / ← kopieren; – keine Aktion.</value></data>
+  <data name="dcStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="dcFolderShort" xml:space="preserve"><value>Ord.</value></data>
 </root>

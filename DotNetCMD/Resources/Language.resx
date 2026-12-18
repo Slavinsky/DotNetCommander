@@ -306,6 +306,35 @@
   <data name="quickViewUnsupported" xml:space="preserve">
     <value>Quick view is not available for this file type.</value>
   </data>
+  <data name="compareAlgorithm" xml:space="preserve"><value>Algorithm:</value></data>
+  <data name="compareSettingsTitle" xml:space="preserve"><value>Text comparison</value></data>
+  <data name="compareSettingsIntro" xml:space="preserve"><value>Choose the default algorithm and optional local statistics.</value></data>
+  <data name="compareStatistics" xml:space="preserve"><value>Collect local comparison statistics</value></data>
+  <data name="compareStatisticsHint" xml:space="preserve"><value>Only sizes, timings and counts are stored locally. File names, paths and contents are excluded.</value></data>
+  <data name="compareStatisticsClear" xml:space="preserve"><value>Clear statistics</value></data>
+  <data name="compareStatisticsPath" xml:space="preserve"><value>Statistics file</value></data>
+  <data name="compareStatisticsCleared" xml:space="preserve"><value>Local statistics cleared.</value></data>
+  <data name="compareRescan" xml:space="preserve"><value>Rescan</value></data>
+  <data name="compareCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="compareCancelled" xml:space="preserve"><value>Comparison cancelled.</value></data>
+  <data name="compareWrap" xml:space="preserve"><value>Wrap lines</value></data>
+  <data name="compareAnchorMenu" xml:space="preserve"><value>Manual match</value></data>
+  <data name="compareAnchorSet" xml:space="preserve"><value>Set manual anchor</value></data>
+  <data name="compareAnchorDelete" xml:space="preserve"><value>Delete anchor</value></data>
+  <data name="compareAnchorShow" xml:space="preserve"><value>Show match</value></data>
+  <data name="compareAnchorNext" xml:space="preserve"><value>Next anchor</value></data>
+  <data name="compareAnchorPrevious" xml:space="preserve"><value>Previous anchor</value></data>
+  <data name="compareAnchorClear" xml:space="preserve"><value>Delete all anchors</value></data>
+  <data name="compareAnchorInvalid" xml:space="preserve"><value>Anchors must be unique and appear in the same order on both sides.</value></data>
+  <data name="compareAnchorPending" xml:space="preserve"><value>Select a line on the other side to complete the anchor.</value></data>
+  <data name="compareAnchorDirty" xml:space="preserve"><value>Anchors changed. Select Rescan to apply them.</value></data>
+  <data name="compareFilesChanged" xml:space="preserve"><value>The files changed. Existing anchors were removed; please review and set them again.</value></data>
+  <data name="compareFallback" xml:space="preserve"><value>Classic used positional comparison because the LCS limit was exceeded.</value></data>
+  <data name="compareLimit" xml:space="preserve"><value>Text comparison limit exceeded (16 MiB per file, 200,000 total lines, 16,384 characters per line, or algorithm memory). The result is incomplete.</value></data>
+  <data name="compareTimeout" xml:space="preserve"><value>Text comparison exceeded 30 seconds and was cancelled.</value></data>
+  <data name="compareUnknownAlgorithm" xml:space="preserve"><value>Unknown default algorithm; Classic is being used.</value></data>
+  <data name="compareLeftScroll" xml:space="preserve"><value>Scroll left text horizontally</value></data>
+  <data name="compareRightScroll" xml:space="preserve"><value>Scroll right text horizontally</value></data>
   <data name="compareWindowTitle" xml:space="preserve">
     <value>Compare files</value>
   </data>
@@ -1557,4 +1586,99 @@ Esc - Close editor</value></data>
   <data name="favoritesInvalidEntry" xml:space="preserve"><value>Enter a name and an absolute path; duplicate paths are not allowed.</value></data>
   <data name="favoritesWindowsMy" xml:space="preserve"><value>My folders</value></data>
   <data name="favoritesWindowsCommon" xml:space="preserve"><value>Common folders</value></data>
+  <data name="dcTitle" xml:space="preserve"><value>Compare and synchronize folders</value></data>
+  <data name="dcMenu" xml:space="preserve"><value>Compare directories...</value></data>
+  <data name="dcPhysical" xml:space="preserve"><value>Open physical folders in both panels first.</value></data>
+  <data name="dcSameRoots" xml:space="preserve"><value>Both panels point to the same folder. Choose two different folders before comparing.</value></data>
+  <data name="dcInvalidPath" xml:space="preserve"><value>Invalid folder path:</value></data>
+  <data name="dcRecursive" xml:space="preserve"><value>Include subfolders</value></data>
+  <data name="dcSelectedOnly" xml:space="preserve"><value>Selected panel items only</value></data>
+  <data name="dcFilterHint" xml:space="preserve"><value>Filter results</value></data>
+  <data name="dcCompare" xml:space="preserve"><value>Compare</value></data>
+  <data name="dcStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="dcReview" xml:space="preserve"><value>Review plan</value></data>
+  <data name="dcConfirm" xml:space="preserve"><value>Confirm and copy</value></data>
+  <data name="dcResults" xml:space="preserve"><value>Copy results</value></data>
+  <data name="dcMethodMeta" xml:space="preserve"><value>Size and time (2 s)</value></data>
+  <data name="dcMethodSize" xml:space="preserve"><value>Size only</value></data>
+  <data name="dcMethodContent" xml:space="preserve"><value>File content</value></data>
+  <data name="dcAll" xml:space="preserve"><value>All</value></data>
+  <data name="dcDifferences" xml:space="preserve"><value>Differences</value></data>
+  <data name="dcMatches" xml:space="preserve"><value>Matches</value></data>
+  <data name="dcErrors" xml:space="preserve"><value>Errors</value></data>
+  <data name="dcPlanned" xml:space="preserve"><value>Planned</value></data>
+  <data name="dcLeft" xml:space="preserve"><value>Left</value></data>
+  <data name="dcRight" xml:space="preserve"><value>Right</value></data>
+  <data name="dcInclude" xml:space="preserve"><value>Include masks</value></data>
+  <data name="dcExclude" xml:space="preserve"><value>Exclude masks</value></data>
+  <data name="dcSelectedLtr" xml:space="preserve"><value>Selected: left → right</value></data>
+  <data name="dcSelectedRtl" xml:space="preserve"><value>Selected: right → left</value></data>
+  <data name="dcSelectedNone" xml:space="preserve"><value>Selected: no action</value></data>
+  <data name="dcCompareFiles" xml:space="preserve"><value>Compare selected files</value></data>
+  <data name="dcSuggest" xml:space="preserve"><value>Suggest copies</value></data>
+  <data name="dcGoLeft" xml:space="preserve"><value>Go to left</value></data>
+  <data name="dcGoRight" xml:space="preserve"><value>Go to right</value></data>
+  <data name="dcRelativePath" xml:space="preserve"><value>Relative path</value></data>
+  <data name="dcResultReason" xml:space="preserve"><value>Result / reason</value></data>
+  <data name="dcAction" xml:space="preserve"><value>Action</value></data>
+  <data name="dcStopping" xml:space="preserve"><value>Stopping; close again when the operation finishes.</value></data>
+  <data name="dcScanning" xml:space="preserve"><value>Scanning: </value></data>
+  <data name="dcCancelledScan" xml:space="preserve"><value>Comparison cancelled; result is incomplete.</value></data>
+  <data name="dcCompareFailed" xml:space="preserve"><value>Comparison failed: </value></data>
+  <data name="dcStale" xml:space="preserve"><value>Options changed; compare again before copying.</value></data>
+  <data name="dcFolder" xml:space="preserve"><value>&lt;directory&gt;</value></data>
+  <data name="dcCopying" xml:space="preserve"><value>Copying: </value></data>
+  <data name="dcCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="dcFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="dcSyncFailed" xml:space="preserve"><value>Synchronization failed: </value></data>
+  <data name="dcNoItem" xml:space="preserve"><value>No item on this side.</value></data>
+  <data name="dcNavigationFailed" xml:space="preserve"><value>Navigation failed: </value></data>
+  <data name="dcRootsMissing" xml:space="preserve"><value>Both roots must be accessible directories.</value></data>
+  <data name="dcParentUnknown" xml:space="preserve"><value>Parent folder could not be fully scanned.</value></data>
+  <data name="dcOneSide" xml:space="preserve"><value>Present on one side only.</value></data>
+  <data name="dcTypeConflict" xml:space="preserve"><value>File and directory have the same relative path.</value></data>
+  <data name="dcBothDirectories" xml:space="preserve"><value>Directory exists on both sides.</value></data>
+  <data name="dcNoLinks" xml:space="preserve"><value>Reparse points are not traversed.</value></data>
+  <data name="dcLinkExcluded" xml:space="preserve"><value>Reparse point is excluded from comparison and synchronization.</value></data>
+  <data name="dcCaseCollision" xml:space="preserve"><value>Names differ only in case.</value></data>
+  <data name="dcMetaMatch" xml:space="preserve"><value>Size and modification time match; content not checked.</value></data>
+  <data name="dcMetaDifferent" xml:space="preserve"><value>Size or modification time differs.</value></data>
+  <data name="dcSizeMatch" xml:space="preserve"><value>Size matches; content not checked.</value></data>
+  <data name="dcSizeDifferent" xml:space="preserve"><value>Size differs.</value></data>
+  <data name="dcContentSize" xml:space="preserve"><value>Content differs: size differs.</value></data>
+  <data name="dcChangedDuring" xml:space="preserve"><value>File changed while comparing.</value></data>
+  <data name="dcContentMatch" xml:space="preserve"><value>Content matches.</value></data>
+  <data name="dcContentMatchTime" xml:space="preserve"><value>Content matches; modification time differs.</value></data>
+  <data name="dcContentDifferent" xml:space="preserve"><value>Content differs.</value></data>
+  <data name="dcRootsOverlap" xml:space="preserve"><value>The two roots are identical or nested.</value></data>
+  <data name="dcCannotSync" xml:space="preserve"><value>This result cannot be synchronized.</value></data>
+  <data name="dcWrongSource" xml:space="preserve"><value>Source does not belong to the selected root.</value></data>
+  <data name="dcSourceChanged" xml:space="preserve"><value>Source changed after comparison.</value></data>
+  <data name="dcTargetChanged" xml:space="preserve"><value>Destination changed after comparison.</value></data>
+  <data name="dcTargetAppeared" xml:space="preserve"><value>Destination appeared after comparison.</value></data>
+  <data name="dcFolderExists" xml:space="preserve"><value>Directory already exists at destination.</value></data>
+  <data name="dcParentMissing" xml:space="preserve"><value>Destination parent is missing.</value></data>
+  <data name="dcTargetFolder" xml:space="preserve"><value>Destination is a directory.</value></data>
+  <data name="dcCopyFailed" xml:space="preserve"><value>Copy failed.</value></data>
+  <data name="dcCopied" xml:space="preserve"><value>copied</value></data>
+  <data name="dcBadRelative" xml:space="preserve"><value>Invalid relative path.</value></data>
+  <data name="dcOutsideRoot" xml:space="preserve"><value>Path is outside its root.</value></data>
+  <data name="dcParentUnavailable" xml:space="preserve"><value>A parent directory is missing or inaccessible: </value></data>
+  <data name="dcParentLink" xml:space="preserve"><value>A parent directory is a reparse point: </value></data>
+  <data name="dcShownFormat" xml:space="preserve"><value>Shown: {0}/{1}; planned: {2}; hidden actions: {3}.</value></data>
+  <data name="dcComparedFormat" xml:space="preserve"><value>Compared: {0}; unknown: {1}</value></data>
+  <data name="dcPlanFormat" xml:space="preserve"><value>Review: {0} ↔ {1}; {2} files, {3} directories, {4:N0} bytes, {5} overwrites, {6} hidden, {7} unresolved. No deletions. Confirm to execute.</value></data>
+  <data name="dcResultFormat" xml:space="preserve"><value>{0}: {1} copied, {2} failed, {3} not executed. See Copy results for paths.</value></data>
+  <data name="dcName" xml:space="preserve"><value>Name</value></data>
+  <data name="dcSize" xml:space="preserve"><value>Size</value></data>
+  <data name="dcDate" xml:space="preserve"><value>Modified</value></data>
+  <data name="dcCenter" xml:space="preserve"><value>Status / action</value></data>
+  <data name="dcReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="dcOnlyLeft" xml:space="preserve"><value>Only left</value></data>
+  <data name="dcOnlyRight" xml:space="preserve"><value>Only right</value></data>
+  <data name="dcReverse" xml:space="preserve"><value>Reverse direction</value></data>
+  <data name="dcCountsFormat" xml:space="preserve"><value>Matches: {0}; different: {1}; only left: {2}; only right: {3}; unknown/conflict: {4}; shared directories: {5}.</value></data>
+  <data name="dcLegend" xml:space="preserve"><value>≈ metadata/size; = content; ≠ different; ? unknown; → / ← copy; – no action.</value></data>
+  <data name="dcStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="dcFolderShort" xml:space="preserve"><value>DIR</value></data>
 </root>

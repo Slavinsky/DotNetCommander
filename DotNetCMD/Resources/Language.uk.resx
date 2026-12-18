@@ -1201,6 +1201,35 @@ Esc - Закрити редактор</value></data>
   <data name="properties" xml:space="preserve"><value>Властивості</value></data>
   <data name="shellActionFailedFormat" xml:space="preserve"><value>Не вдалося виконати дію оболонки: {0}</value></data>
   <data name="shellExecuteFailedFormat" xml:space="preserve"><value>Помилка виконання Windows Shell: код {0}.</value></data>
+  <data name="compareAlgorithm" xml:space="preserve"><value>Алгоритм:</value></data>
+  <data name="compareSettingsTitle" xml:space="preserve"><value>Порівняння тексту</value></data>
+  <data name="compareSettingsIntro" xml:space="preserve"><value>Алгоритм за замовчуванням і необов’язкова локальна статистика.</value></data>
+  <data name="compareStatistics" xml:space="preserve"><value>Збирати локальну статистику порівнянь</value></data>
+  <data name="compareStatisticsHint" xml:space="preserve"><value>Локально зберігаються лише розміри, час і кількості. Назви, шляхи та вміст файлів не записуються.</value></data>
+  <data name="compareStatisticsClear" xml:space="preserve"><value>Очистити статистику</value></data>
+  <data name="compareStatisticsPath" xml:space="preserve"><value>Файл статистики</value></data>
+  <data name="compareStatisticsCleared" xml:space="preserve"><value>Локальну статистику очищено.</value></data>
+  <data name="compareRescan" xml:space="preserve"><value>Перепорівняти</value></data>
+  <data name="compareCancel" xml:space="preserve"><value>Скасувати</value></data>
+  <data name="compareCancelled" xml:space="preserve"><value>Порівняння скасовано.</value></data>
+  <data name="compareWrap" xml:space="preserve"><value>Переносити рядки</value></data>
+  <data name="compareAnchorMenu" xml:space="preserve"><value>Ручне зіставлення</value></data>
+  <data name="compareAnchorSet" xml:space="preserve"><value>Встановити якір</value></data>
+  <data name="compareAnchorDelete" xml:space="preserve"><value>Видалити якір</value></data>
+  <data name="compareAnchorShow" xml:space="preserve"><value>Показати пару</value></data>
+  <data name="compareAnchorNext" xml:space="preserve"><value>Наступний якір</value></data>
+  <data name="compareAnchorPrevious" xml:space="preserve"><value>Попередній якір</value></data>
+  <data name="compareAnchorClear" xml:space="preserve"><value>Видалити всі якорі</value></data>
+  <data name="compareAnchorInvalid" xml:space="preserve"><value>Якори мають бути унікальними й розташованими в однаковому порядку з обох боків.</value></data>
+  <data name="compareAnchorPending" xml:space="preserve"><value>Виберіть рядок з іншого боку, щоб завершити пару.</value></data>
+  <data name="compareAnchorDirty" xml:space="preserve"><value>Якори змінено. Натисніть «Перепорівняти», щоб застосувати їх.</value></data>
+  <data name="compareFilesChanged" xml:space="preserve"><value>Файли змінилися. Попередні якори вилучено; перевірте та встановіть їх знову.</value></data>
+  <data name="compareFallback" xml:space="preserve"><value>Classic перейшов до порівняння за позиціями через обмеження LCS.</value></data>
+  <data name="compareLimit" xml:space="preserve"><value>Перевищено обмеження: 16 МіБ на файл, 200 000 рядків разом, 16 384 символи у рядку або пам’ять алгоритму. Результат неповний.</value></data>
+  <data name="compareTimeout" xml:space="preserve"><value>Порівняння скасовано після 30 секунд.</value></data>
+  <data name="compareUnknownAlgorithm" xml:space="preserve"><value>Невідомий типовий алгоритм; застосовано Classic.</value></data>
+  <data name="compareLeftScroll" xml:space="preserve"><value>Горизонтальне прокручування лівого тексту</value></data>
+  <data name="compareRightScroll" xml:space="preserve"><value>Горизонтальне прокручування правого тексту</value></data>
   <data name="compareWindowTitle" xml:space="preserve"><value>Порівняння файлів</value></data>
   <data name="compareWindowTitleFormat" xml:space="preserve"><value>Порівняння: {0} / {1}</value></data>
   <data name="compareLoading" xml:space="preserve"><value>Завантаження порівняння...</value></data>
@@ -1445,4 +1474,99 @@ Esc - Закрити редактор</value></data>
   <data name="favoritesInvalidEntry" xml:space="preserve"><value>Вкажіть назву та абсолютний шлях; дублікати шляхів не дозволені.</value></data>
   <data name="favoritesWindowsMy" xml:space="preserve"><value>Мої теки</value></data>
   <data name="favoritesWindowsCommon" xml:space="preserve"><value>Спільні теки</value></data>
+  <data name="dcTitle" xml:space="preserve"><value>Порівняння та синхронізація каталогів</value></data>
+  <data name="dcMenu" xml:space="preserve"><value>Порівняти каталоги...</value></data>
+  <data name="dcPhysical" xml:space="preserve"><value>Спочатку відкрийте фізичні каталоги в обох панелях.</value></data>
+  <data name="dcSameRoots" xml:space="preserve"><value>Обидві панелі вказують на той самий каталог. Для порівняння виберіть два різні каталоги.</value></data>
+  <data name="dcInvalidPath" xml:space="preserve"><value>Некоректний шлях до каталогу:</value></data>
+  <data name="dcRecursive" xml:space="preserve"><value>Включити підкаталоги</value></data>
+  <data name="dcSelectedOnly" xml:space="preserve"><value>Лише виділене на панелях</value></data>
+  <data name="dcFilterHint" xml:space="preserve"><value>Фільтр результатів</value></data>
+  <data name="dcCompare" xml:space="preserve"><value>Порівняти</value></data>
+  <data name="dcStop" xml:space="preserve"><value>Зупинити</value></data>
+  <data name="dcReview" xml:space="preserve"><value>Переглянути план</value></data>
+  <data name="dcConfirm" xml:space="preserve"><value>Підтвердити й копіювати</value></data>
+  <data name="dcResults" xml:space="preserve"><value>Результати копіювання</value></data>
+  <data name="dcMethodMeta" xml:space="preserve"><value>Розмір і час (2 с)</value></data>
+  <data name="dcMethodSize" xml:space="preserve"><value>Лише розмір</value></data>
+  <data name="dcMethodContent" xml:space="preserve"><value>Вміст файлів</value></data>
+  <data name="dcAll" xml:space="preserve"><value>Усі</value></data>
+  <data name="dcDifferences" xml:space="preserve"><value>Відмінності</value></data>
+  <data name="dcMatches" xml:space="preserve"><value>Збіги</value></data>
+  <data name="dcErrors" xml:space="preserve"><value>Помилки</value></data>
+  <data name="dcPlanned" xml:space="preserve"><value>Заплановане</value></data>
+  <data name="dcLeft" xml:space="preserve"><value>Ліворуч</value></data>
+  <data name="dcRight" xml:space="preserve"><value>Праворуч</value></data>
+  <data name="dcInclude" xml:space="preserve"><value>Маски включення</value></data>
+  <data name="dcExclude" xml:space="preserve"><value>Маски виключення</value></data>
+  <data name="dcSelectedLtr" xml:space="preserve"><value>Виділене: зліва → направо</value></data>
+  <data name="dcSelectedRtl" xml:space="preserve"><value>Виділене: справа → наліво</value></data>
+  <data name="dcSelectedNone" xml:space="preserve"><value>Виділене: без дії</value></data>
+  <data name="dcCompareFiles" xml:space="preserve"><value>Порівняти виділені файли</value></data>
+  <data name="dcSuggest" xml:space="preserve"><value>Запропонувати копії</value></data>
+  <data name="dcGoLeft" xml:space="preserve"><value>Перейти ліворуч</value></data>
+  <data name="dcGoRight" xml:space="preserve"><value>Перейти праворуч</value></data>
+  <data name="dcRelativePath" xml:space="preserve"><value>Відносний шлях</value></data>
+  <data name="dcResultReason" xml:space="preserve"><value>Результат / причина</value></data>
+  <data name="dcAction" xml:space="preserve"><value>Дія</value></data>
+  <data name="dcStopping" xml:space="preserve"><value>Зупинення; закрийте вікно після завершення операції.</value></data>
+  <data name="dcScanning" xml:space="preserve"><value>Сканування: </value></data>
+  <data name="dcCancelledScan" xml:space="preserve"><value>Порівняння скасовано; результат неповний.</value></data>
+  <data name="dcCompareFailed" xml:space="preserve"><value>Помилка порівняння: </value></data>
+  <data name="dcStale" xml:space="preserve"><value>Параметри змінено; перед копіюванням повторіть порівняння.</value></data>
+  <data name="dcFolder" xml:space="preserve"><value>&lt;каталог&gt;</value></data>
+  <data name="dcCopying" xml:space="preserve"><value>Копіювання: </value></data>
+  <data name="dcCancelled" xml:space="preserve"><value>Скасовано</value></data>
+  <data name="dcFinished" xml:space="preserve"><value>Завершено</value></data>
+  <data name="dcSyncFailed" xml:space="preserve"><value>Помилка синхронізації: </value></data>
+  <data name="dcNoItem" xml:space="preserve"><value>На цій стороні елемент відсутній.</value></data>
+  <data name="dcNavigationFailed" xml:space="preserve"><value>Помилка переходу: </value></data>
+  <data name="dcRootsMissing" xml:space="preserve"><value>Обидва каталоги мають бути доступними.</value></data>
+  <data name="dcParentUnknown" xml:space="preserve"><value>Батьківський каталог не вдалося повністю просканувати.</value></data>
+  <data name="dcOneSide" xml:space="preserve"><value>Наявний лише з одного боку.</value></data>
+  <data name="dcTypeConflict" xml:space="preserve"><value>Файл і каталог мають однаковий відносний шлях.</value></data>
+  <data name="dcBothDirectories" xml:space="preserve"><value>Каталог є з обох боків.</value></data>
+  <data name="dcNoLinks" xml:space="preserve"><value>Перехід за посиланнями не виконується.</value></data>
+  <data name="dcLinkExcluded" xml:space="preserve"><value>Посилання виключено з порівняння та синхронізації.</value></data>
+  <data name="dcCaseCollision" xml:space="preserve"><value>Імена відрізняються лише регістром.</value></data>
+  <data name="dcMetaMatch" xml:space="preserve"><value>Розмір і час зміни збігаються; вміст не перевірявся.</value></data>
+  <data name="dcMetaDifferent" xml:space="preserve"><value>Розмір або час зміни відрізняється.</value></data>
+  <data name="dcSizeMatch" xml:space="preserve"><value>Розмір збігається; вміст не перевірявся.</value></data>
+  <data name="dcSizeDifferent" xml:space="preserve"><value>Розміри відрізняються.</value></data>
+  <data name="dcContentSize" xml:space="preserve"><value>Вміст відрізняється: різний розмір.</value></data>
+  <data name="dcChangedDuring" xml:space="preserve"><value>Файл змінився під час порівняння.</value></data>
+  <data name="dcContentMatch" xml:space="preserve"><value>Вміст збігається.</value></data>
+  <data name="dcContentMatchTime" xml:space="preserve"><value>Вміст збігається; час зміни відрізняється.</value></data>
+  <data name="dcContentDifferent" xml:space="preserve"><value>Вміст відрізняється.</value></data>
+  <data name="dcRootsOverlap" xml:space="preserve"><value>Каталоги однакові або вкладені один в одного.</value></data>
+  <data name="dcCannotSync" xml:space="preserve"><value>Цей результат не можна синхронізувати.</value></data>
+  <data name="dcWrongSource" xml:space="preserve"><value>Джерело не належить вибраному каталогу.</value></data>
+  <data name="dcSourceChanged" xml:space="preserve"><value>Джерело змінилося після порівняння.</value></data>
+  <data name="dcTargetChanged" xml:space="preserve"><value>Ціль змінилася після порівняння.</value></data>
+  <data name="dcTargetAppeared" xml:space="preserve"><value>Ціль з’явилася після порівняння.</value></data>
+  <data name="dcFolderExists" xml:space="preserve"><value>Каталог уже існує у цілі.</value></data>
+  <data name="dcParentMissing" xml:space="preserve"><value>Батьківський каталог цілі відсутній.</value></data>
+  <data name="dcTargetFolder" xml:space="preserve"><value>Ціль є каталогом.</value></data>
+  <data name="dcCopyFailed" xml:space="preserve"><value>Не вдалося скопіювати.</value></data>
+  <data name="dcCopied" xml:space="preserve"><value>скопійовано</value></data>
+  <data name="dcBadRelative" xml:space="preserve"><value>Некоректний відносний шлях.</value></data>
+  <data name="dcOutsideRoot" xml:space="preserve"><value>Шлях виходить за межі кореневого каталогу.</value></data>
+  <data name="dcParentUnavailable" xml:space="preserve"><value>Батьківський каталог відсутній або недоступний: </value></data>
+  <data name="dcParentLink" xml:space="preserve"><value>Батьківський каталог є посиланням: </value></data>
+  <data name="dcShownFormat" xml:space="preserve"><value>Показано: {0}/{1}; заплановано: {2}; прихованих дій: {3}.</value></data>
+  <data name="dcComparedFormat" xml:space="preserve"><value>Порівняно: {0}; невідомо: {1}</value></data>
+  <data name="dcPlanFormat" xml:space="preserve"><value>План: {0} ↔ {1}; файлів: {2}, каталогів: {3}, байтів: {4:N0}, перезаписів: {5}, прихованих дій: {6}, невирішених: {7}. Видалень немає. Підтвердьте виконання.</value></data>
+  <data name="dcResultFormat" xml:space="preserve"><value>{0}: скопійовано {1}, помилок {2}, не виконано {3}. Шляхи наведено в результатах копіювання.</value></data>
+  <data name="dcName" xml:space="preserve"><value>Ім’я</value></data>
+  <data name="dcSize" xml:space="preserve"><value>Розмір</value></data>
+  <data name="dcDate" xml:space="preserve"><value>Дата зміни</value></data>
+  <data name="dcCenter" xml:space="preserve"><value>Стан / дія</value></data>
+  <data name="dcReason" xml:space="preserve"><value>Причина</value></data>
+  <data name="dcOnlyLeft" xml:space="preserve"><value>Лише зліва</value></data>
+  <data name="dcOnlyRight" xml:space="preserve"><value>Лише справа</value></data>
+  <data name="dcReverse" xml:space="preserve"><value>Змінити напрямок</value></data>
+  <data name="dcCountsFormat" xml:space="preserve"><value>Збіги: {0}; різні: {1}; лише зліва: {2}; лише справа: {3}; невідомі/конфлікти: {4}; спільні каталоги: {5}.</value></data>
+  <data name="dcLegend" xml:space="preserve"><value>≈ метадані/розмір; = вміст; ≠ різні; ? невідомо; → / ← копіювання; – без дії.</value></data>
+  <data name="dcStatus" xml:space="preserve"><value>Стан</value></data>
+  <data name="dcFolderShort" xml:space="preserve"><value>тека</value></data>
 </root>

@@ -31,7 +31,7 @@ Namespace: `DotNetCommander`
 
 Поточна активна збірка:
 - `Commander.NET.csproj` — `net8.0-windows10.0.22621.0`
-- Версія: `1.11.2`
+- Версія: `1.12.0` 
 
 Історична збірка:
 - `DotNetCommander.csproj` — оригінальний .NET Framework-проєкт
@@ -57,7 +57,7 @@ Namespace: `DotNetCommander`
 - `Editors/Text/TextEdit.cs` — редактор текстових і Markdown-файлів
 - `Editors/RichText/RtfEdit.cs` — редактор RTF і фоновий Markdown-to-RTF renderer з таблицями, списками, цитатами, links, локальними images та вкладеним inline-форматуванням
 - `Viewers/Csv/CsvView.cs` — окремий переглядач CSV-подібних файлів разом із CSV loader
-- `Viewers/Compare/FileCompareForm.cs` — side-by-side порівняння (`Shift+F3`): text diff, CSV diff, image compare, binary fallback
+- `Viewers/Compare/` — side-by-side порівняння (`Shift+F3`): текстові алгоритми `Classic` / `Myers`, ручні якори, перенесення і добровільна локальна статистика; окремі CSV, image і binary режими
 - `Viewers/Raw/RawFileView.cs` — потоковий RAW/Hex viewer для довільних файлів із block navigation, hexadecimal offsets та ASCII column
 - `Dialogs/Legacy/` — legacy допоміжні діалоги (`InputBox`, `frmOptions`, `frmWait`) зі збереженим старим API, але вже зі спільною типографікою та візуальним стилем актуальних службових форм
 
@@ -100,7 +100,7 @@ Namespace: `DotNetCommander`
 - для image Quick View і `ImageView` status рядок доповнюється описом із `descript.ion` у каталозі зображення; parser підтримує quoted filenames, UTF-8/BOM та системне ANSI-кодування;
 - `Quick View` у GEDCOM-панелі показує інтерактивний родинний граф вибраної особи з pan/zoom; `F3` відкриває повний текст поточного GEDCOM-запису;
 - GEDCOM-панель відкривається кореневим каталогом типів: `Persons (INDI)`, `Families (FAM)`, `Notes (NOTE)` і динамічними розділами для решти тегів нульового рівня;
-- вбудоване порівняння файлів (`Shift+F3`): text diff, CSV diff, image compare, binary fallback;
+- вбудоване порівняння файлів (`Shift+F3`): текстові `Classic` / `Myers`, ручні якори, перенесення рядків і добровільна статистика; окремі CSV, image і binary режими;
 - `F3` відкриває binary/archive файли у потоковому RAW/Hex viewer; binary/unknown файли без бінарних керівних символів у першому 1 KiB класифікуються як текстові (з урахуванням BOM і XML declaration), а `Ctrl+F3` примусово показує RAW для будь-якого вибраного файла незалежно від розширення;
 - `F3` для Word Binary `.doc`/CFBF витягує main story як plain text через `FIB`, `0Table`/`1Table` і `CLX/Piece Table`; те саме працює для потоку `WordDocument` усередині `CompoundBrowser` та в Quick View, а `Ctrl+F3` лишається RAW;
 - текстовий viewer, Quick View і text compare враховують BOM та `encoding="..."` з XML declaration (зокрема `windows-1251` у `.fb2`), а `TextEdit` зберігає виявлене кодування;

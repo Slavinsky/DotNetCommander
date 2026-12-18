@@ -7,14 +7,14 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace View
 {
-    public sealed class FileCompareForm : Form
+    public sealed partial class FileCompareForm : Form
     {
-        private const long MaxTextCompareBytes = 1024L * 1024L;
         private const int BinaryPreviewBytes = 256;
         private static readonly Size DefaultWindowSize = new Size(1280, 820);
         private static Point savedLocation = new Point(-1, -1);
@@ -24,6 +24,8 @@ namespace View
         private readonly ToolStripLabel leftLabel;
         private readonly ToolStripLabel modeLabel;
         private readonly ToolStripLabel rightLabel;
+        private readonly ToolStripComboBox textAlgorithmSelector;
+        private readonly ToolStripLabel textAlgorithmLabel;
         private readonly StatusStrip statusStrip;
         private readonly ToolStripStatusLabel summaryStatusLabel;
         private readonly ToolStripStatusLabel detailStatusLabel;
@@ -43,6 +45,7 @@ namespace View
             {
                 Dock = DockStyle.Top,
                 GripStyle = ToolStripGripStyle.Hidden,
+                CanOverflow = false,
                 Padding = new Padding(8, 6, 8, 6),
                 BackColor = Color.FromArgb(245, 247, 250),
                 RenderMode = ToolStripRenderMode.System
@@ -58,7 +61,7 @@ namespace View
             modeLabel = new ToolStripLabel
             {
                 AutoSize = false,
-                Width = 220,
+                Width = 150,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold)
             };
@@ -69,12 +72,34 @@ namespace View
                 Width = 370,
                 TextAlign = ContentAlignment.MiddleRight
             };
+            toolStrip.SizeChanged += (_, __) => ResizeComparisonHeader();
 
             toolStrip.Items.Add(leftLabel);
             toolStrip.Items.Add(new ToolStripSeparator());
             toolStrip.Items.Add(modeLabel);
             toolStrip.Items.Add(new ToolStripSeparator());
             toolStrip.Items.Add(rightLabel);
+            textAlgorithmSelector = new ToolStripComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Visible = false,
+                AutoSize = false,
+                Width = 90
+            };
+            foreach (TextDiffAlgorithmDescriptor algorithm in TextDiffAlgorithmRegistry.All)
+                textAlgorithmSelector.Items.Add(algorithm);
+            string configuredAlgorithm = DotNetCommander.Properties.Settings.Default.TextCompareAlgorithm;
+            TextDiffAlgorithmDescriptor selectedAlgorithm = TextDiffAlgorithmRegistry.Find(configuredAlgorithm);
+            invalidDefaultAlgorithm = selectedAlgorithm == null;
+            textAlgorithmSelector.SelectedItem = selectedAlgorithm ?? TextDiffAlgorithmRegistry.Default;
+            textAlgorithmSelector.SelectedIndexChanged += async (_, __) =>
+            {
+                if (textAlgorithmSelector.Visible && leftPath != null && rightPath != null)
+                    await LoadComparisonAsync();
+            };
+            textAlgorithmLabel = new ToolStripLabel(Language.getString("compareAlgorithm")) { Visible = false };
+            toolStrip.Items.Insert(0, textAlgorithmSelector);
+            toolStrip.Items.Insert(0, textAlgorithmLabel);
 
             statusStrip = new StatusStrip();
             summaryStatusLabel = new ToolStripStatusLabel
@@ -95,6 +120,7 @@ namespace View
             Controls.Add(contentHost);
             Controls.Add(statusStrip);
             Controls.Add(toolStrip);
+            SetupTextComparisonControls();
         }
 
         public async void LoadFiles(string leftFilePath, string rightFilePath)
@@ -104,6 +130,8 @@ namespace View
 
             leftLabel.Text = leftFilePath;
             rightLabel.Text = rightFilePath;
+            leftLabel.ToolTipText = leftFilePath;
+            rightLabel.ToolTipText = rightFilePath;
             Text = string.Format(
                 CultureInfo.CurrentCulture,
                 Language.getString("compareWindowTitleFormat"),
@@ -111,6 +139,14 @@ namespace View
                 Path.GetFileName(rightFilePath));
 
             await LoadComparisonAsync();
+        }
+
+        private void ResizeComparisonHeader()
+        {
+            if (leftLabel == null || rightLabel == null || modeLabel == null) return;
+            int width = Math.Max(100, (toolStrip.ClientSize.Width - modeLabel.Width - 100) / 2);
+            leftLabel.Width = width;
+            rightLabel.Width = width;
         }
 
         protected override void OnLoad(EventArgs e)
@@ -130,6 +166,8 @@ namespace View
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            userCancelledComparison = true;
+            textComparisonCancellation?.Cancel();
             savedLocation = Location;
             savedSize = Size;
             base.OnFormClosing(e);
@@ -137,6 +175,11 @@ namespace View
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == (Keys.Control | Keys.W) && textActionStrip?.Visible == true)
+            {
+                wrapButton.Checked = !wrapButton.Checked;
+                return true;
+            }
             if (keyData == Keys.Escape)
             {
                 Close();
@@ -148,12 +191,16 @@ namespace View
 
         private async Task LoadComparisonAsync()
         {
-            contentHost.Controls.Clear();
+            textAlgorithmSelector.Enabled = false;
+            ClearComparisonContent();
             ShowPlaceholder(Language.getString("compareLoading"));
 
             try
             {
                 FileComparisonMode mode = FileTypeClassifier.GetComparisonMode(leftPath, rightPath);
+                textAlgorithmSelector.Visible = mode == FileComparisonMode.Text;
+                textAlgorithmLabel.Visible = mode == FileComparisonMode.Text;
+                textActionStrip.Visible = mode == FileComparisonMode.Text;
                 switch (mode)
                 {
                     case FileComparisonMode.Text:
@@ -173,52 +220,31 @@ namespace View
             catch (Exception ex)
             {
                 LogService.LogException("FileCompareForm.LoadComparisonAsync", ex);
+                if (IsDisposed || Disposing) return;
                 ShowPlaceholder(ex.Message);
                 summaryStatusLabel.Text = Language.getString("compareLoadFailed");
                 detailStatusLabel.Text = string.Empty;
             }
+            finally
+            {
+                if (!IsDisposed) textAlgorithmSelector.Enabled = true;
+            }
+        }
+
+        private void ClearComparisonContent()
+        {
+            while (contentHost.Controls.Count > 0)
+            {
+                Control control = contentHost.Controls[0];
+                contentHost.Controls.RemoveAt(0);
+                control.Dispose();
+            }
+            textGrid = null;
         }
 
         private async Task ShowTextComparisonAsync()
         {
-            long leftSize = new FileInfo(leftPath).Length;
-            long rightSize = new FileInfo(rightPath).Length;
-            if (leftSize > MaxTextCompareBytes || rightSize > MaxTextCompareBytes)
-            {
-                await ShowBinaryComparisonAsync(Language.getString("compareTextTooLarge"));
-                return;
-            }
-
-            TextDiffResult diffResult = await Task.Run(() =>
-            {
-                string leftText = ReadTextFile(leftPath);
-                string rightText = ReadTextFile(rightPath);
-                return TextDiffBuilder.Build(leftText, rightText);
-            });
-
-            var grid = CreateTextGrid();
-            foreach (TextDiffRow row in diffResult.Rows)
-            {
-                int index = grid.Rows.Add(row.LeftLineNumberText, row.LeftText, row.RightLineNumberText, row.RightText);
-                ApplyTextRowStyle(grid.Rows[index], row.State);
-            }
-
-            contentHost.Controls.Clear();
-            contentHost.Controls.Add(grid);
-
-            modeLabel.Text = Language.getString("compareModeText");
-            summaryStatusLabel.Text = diffResult.AreEqual
-                ? Language.getString("compareSummaryIdentical")
-                : string.Format(
-                    CultureInfo.CurrentCulture,
-                    Language.getString("compareSummaryTextFormat"),
-                    diffResult.ModifiedCount,
-                    diffResult.LeftOnlyCount,
-                    diffResult.RightOnlyCount);
-            detailStatusLabel.Text = string.Format(
-                CultureInfo.CurrentCulture,
-                Language.getString("compareLinesFormat"),
-                diffResult.Rows.Count);
+            await CompareTextAsync();
         }
 
         private async Task ShowCsvComparisonAsync()
@@ -315,12 +341,6 @@ namespace View
             contentHost.Controls.Add(label);
         }
 
-        private static string ReadTextFile(string path)
-        {
-            string content = TextFileEncodingService.ReadAllText(path, out _);
-            return content.Replace("\r\n", "\n").Replace("\r", "\n");
-        }
-
         private static DataGridView CreateTextGrid()
         {
             var grid = new DataGridView
@@ -350,47 +370,28 @@ namespace View
                 }
             };
 
-            grid.Columns.Add(CreateTextColumn(Language.getString("compareLeftLine"), 70));
-            grid.Columns.Add(CreateTextColumn(Language.getString("compareLeftText"), 430));
-            grid.Columns.Add(CreateTextColumn(Language.getString("compareRightLine"), 70));
-            grid.Columns.Add(CreateTextColumn(Language.getString("compareRightText"), 430));
+            grid.Columns.Add(CreateTextColumn(Language.getString("compareLeftLine"), 70, true));
+            grid.Columns.Add(CreateTextColumn(Language.getString("compareLeftText"), 430, false));
+            grid.Columns.Add(CreateTextColumn(Language.getString("compareRightLine"), 70, true));
+            grid.Columns.Add(CreateTextColumn(Language.getString("compareRightText"), 430, false));
+            foreach (int index in new[] { 0, 2 })
+            {
+                DataGridViewColumn column = grid.Columns[index];
+                column.MinimumWidth = TextRenderer.MeasureText("000000", grid.DefaultCellStyle.Font).Width + 12;
+            }
             return grid;
         }
 
-        private static DataGridViewTextBoxColumn CreateTextColumn(string headerText, int width)
+        private static DataGridViewTextBoxColumn CreateTextColumn(string headerText, int width, bool isLineNumber)
         {
             return new DataGridViewTextBoxColumn
             {
-                HeaderText = headerText,
+                HeaderText = isLineNumber ? "№" : headerText,
+                ToolTipText = isLineNumber ? headerText : string.Empty,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
                 Width = width,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+                AutoSizeMode = isLineNumber ? DataGridViewAutoSizeColumnMode.None : DataGridViewAutoSizeColumnMode.Fill
             };
-        }
-
-        private static void ApplyTextRowStyle(DataGridViewRow row, TextDiffState state)
-        {
-            Color leftBackColor = Color.White;
-            Color rightBackColor = Color.White;
-
-            switch (state)
-            {
-                case TextDiffState.Modified:
-                    leftBackColor = Color.FromArgb(255, 245, 204);
-                    rightBackColor = Color.FromArgb(255, 245, 204);
-                    break;
-                case TextDiffState.LeftOnly:
-                    leftBackColor = Color.FromArgb(255, 231, 231);
-                    break;
-                case TextDiffState.RightOnly:
-                    rightBackColor = Color.FromArgb(230, 247, 230);
-                    break;
-            }
-
-            row.Cells[0].Style.BackColor = leftBackColor;
-            row.Cells[1].Style.BackColor = leftBackColor;
-            row.Cells[2].Style.BackColor = rightBackColor;
-            row.Cells[3].Style.BackColor = rightBackColor;
         }
 
         private static SplitContainer CreateSplitContainer()
@@ -832,187 +833,5 @@ namespace View
             }
         }
 
-        private enum TextDiffState
-        {
-            Equal = 0,
-            Modified,
-            LeftOnly,
-            RightOnly
-        }
-
-        private sealed class TextDiffRow
-        {
-            public TextDiffRow(int? leftLineNumber, string leftText, int? rightLineNumber, string rightText, TextDiffState state)
-            {
-                LeftLineNumber = leftLineNumber;
-                LeftText = leftText ?? string.Empty;
-                RightLineNumber = rightLineNumber;
-                RightText = rightText ?? string.Empty;
-                State = state;
-            }
-
-            public int? LeftLineNumber { get; }
-            public string LeftText { get; }
-            public int? RightLineNumber { get; }
-            public string RightText { get; }
-            public TextDiffState State { get; }
-            public string LeftLineNumberText => LeftLineNumber?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-            public string RightLineNumberText => RightLineNumber?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-        }
-
-        private sealed class TextDiffResult
-        {
-            public List<TextDiffRow> Rows { get; } = new List<TextDiffRow>();
-            public int ModifiedCount { get; set; }
-            public int LeftOnlyCount { get; set; }
-            public int RightOnlyCount { get; set; }
-            public bool AreEqual => ModifiedCount == 0 && LeftOnlyCount == 0 && RightOnlyCount == 0;
-        }
-
-        private static class TextDiffBuilder
-        {
-            private const int MaxLcsCellCount = 2_000_000;
-
-            public static TextDiffResult Build(string leftText, string rightText)
-            {
-                string[] leftLines = SplitLines(leftText);
-                string[] rightLines = SplitLines(rightText);
-
-                return leftLines.Length * rightLines.Length <= MaxLcsCellCount
-                    ? BuildUsingLcs(leftLines, rightLines)
-                    : BuildByIndex(leftLines, rightLines);
-            }
-
-            private static string[] SplitLines(string text)
-            {
-                return (text ?? string.Empty).Split(new[] { '\n' }, StringSplitOptions.None);
-            }
-
-            private static TextDiffResult BuildByIndex(string[] leftLines, string[] rightLines)
-            {
-                var result = new TextDiffResult();
-                int max = Math.Max(leftLines.Length, rightLines.Length);
-                for (int index = 0; index < max; index++)
-                {
-                    string left = index < leftLines.Length ? leftLines[index] : string.Empty;
-                    string right = index < rightLines.Length ? rightLines[index] : string.Empty;
-                    if (index >= leftLines.Length)
-                    {
-                        result.Rows.Add(new TextDiffRow(null, string.Empty, index + 1, right, TextDiffState.RightOnly));
-                        result.RightOnlyCount++;
-                    }
-                    else if (index >= rightLines.Length)
-                    {
-                        result.Rows.Add(new TextDiffRow(index + 1, left, null, string.Empty, TextDiffState.LeftOnly));
-                        result.LeftOnlyCount++;
-                    }
-                    else if (string.Equals(left, right, StringComparison.Ordinal))
-                    {
-                        result.Rows.Add(new TextDiffRow(index + 1, left, index + 1, right, TextDiffState.Equal));
-                    }
-                    else
-                    {
-                        result.Rows.Add(new TextDiffRow(index + 1, left, index + 1, right, TextDiffState.Modified));
-                        result.ModifiedCount++;
-                    }
-                }
-
-                return result;
-            }
-
-            private static TextDiffResult BuildUsingLcs(string[] leftLines, string[] rightLines)
-            {
-                int[,] lcs = BuildLcsMatrix(leftLines, rightLines);
-                var raw = new List<TextDiffRow>();
-                int leftIndex = 0;
-                int rightIndex = 0;
-
-                while (leftIndex < leftLines.Length && rightIndex < rightLines.Length)
-                {
-                    if (string.Equals(leftLines[leftIndex], rightLines[rightIndex], StringComparison.Ordinal))
-                    {
-                        raw.Add(new TextDiffRow(leftIndex + 1, leftLines[leftIndex], rightIndex + 1, rightLines[rightIndex], TextDiffState.Equal));
-                        leftIndex++;
-                        rightIndex++;
-                        continue;
-                    }
-
-                    if (lcs[leftIndex + 1, rightIndex] >= lcs[leftIndex, rightIndex + 1])
-                    {
-                        raw.Add(new TextDiffRow(leftIndex + 1, leftLines[leftIndex], null, string.Empty, TextDiffState.LeftOnly));
-                        leftIndex++;
-                    }
-                    else
-                    {
-                        raw.Add(new TextDiffRow(null, string.Empty, rightIndex + 1, rightLines[rightIndex], TextDiffState.RightOnly));
-                        rightIndex++;
-                    }
-                }
-
-                while (leftIndex < leftLines.Length)
-                {
-                    raw.Add(new TextDiffRow(leftIndex + 1, leftLines[leftIndex], null, string.Empty, TextDiffState.LeftOnly));
-                    leftIndex++;
-                }
-
-                while (rightIndex < rightLines.Length)
-                {
-                    raw.Add(new TextDiffRow(null, string.Empty, rightIndex + 1, rightLines[rightIndex], TextDiffState.RightOnly));
-                    rightIndex++;
-                }
-
-                return CoalesceRows(raw);
-            }
-
-            private static int[,] BuildLcsMatrix(string[] leftLines, string[] rightLines)
-            {
-                int[,] matrix = new int[leftLines.Length + 1, rightLines.Length + 1];
-                for (int leftIndex = leftLines.Length - 1; leftIndex >= 0; leftIndex--)
-                {
-                    for (int rightIndex = rightLines.Length - 1; rightIndex >= 0; rightIndex--)
-                    {
-                        matrix[leftIndex, rightIndex] = string.Equals(leftLines[leftIndex], rightLines[rightIndex], StringComparison.Ordinal)
-                            ? matrix[leftIndex + 1, rightIndex + 1] + 1
-                            : Math.Max(matrix[leftIndex + 1, rightIndex], matrix[leftIndex, rightIndex + 1]);
-                    }
-                }
-
-                return matrix;
-            }
-
-            private static TextDiffResult CoalesceRows(List<TextDiffRow> rawRows)
-            {
-                var result = new TextDiffResult();
-                int index = 0;
-                while (index < rawRows.Count)
-                {
-                    TextDiffRow current = rawRows[index];
-                    if (current.State == TextDiffState.LeftOnly &&
-                        index + 1 < rawRows.Count &&
-                        rawRows[index + 1].State == TextDiffState.RightOnly)
-                    {
-                        TextDiffRow right = rawRows[index + 1];
-                        result.Rows.Add(new TextDiffRow(current.LeftLineNumber, current.LeftText, right.RightLineNumber, right.RightText, TextDiffState.Modified));
-                        result.ModifiedCount++;
-                        index += 2;
-                        continue;
-                    }
-
-                    result.Rows.Add(current);
-                    if (current.State == TextDiffState.LeftOnly)
-                    {
-                        result.LeftOnlyCount++;
-                    }
-                    else if (current.State == TextDiffState.RightOnly)
-                    {
-                        result.RightOnlyCount++;
-                    }
-
-                    index++;
-                }
-
-                return result;
-            }
-        }
     }
 }

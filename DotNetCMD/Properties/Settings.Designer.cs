@@ -22,6 +22,20 @@ namespace DotNetCommander.Properties {
                 return defaultInstance;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("classic")]
+        public string TextCompareAlgorithm {
+            get { return ((string)(this["TextCompareAlgorithm"])); }
+            set { this["TextCompareAlgorithm"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool TextCompareStatisticsEnabled {
+            get { return ((bool)(this["TextCompareStatisticsEnabled"])); }
+            set { this["TextCompareStatisticsEnabled"] = value; }
+        }
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

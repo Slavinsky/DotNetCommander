@@ -98,6 +98,22 @@ namespace DotNetCommander
                 cancellationToken);
         }
 
+        // The guard runs inside the shared queue and again immediately before a
+        // temporary copy is committed. It must throw when either snapshot is stale.
+        internal static Task<FileOperationResult> ExecuteGuardedCopyAsync(
+            string source, string destination, bool overwrite, Action validate,
+            IProgress<FileOperationProgressInfo> progress, CancellationToken cancellationToken)
+        {
+            return FileOperationQueue.Shared.EnqueueAsync(() =>
+            {
+                validate();
+                var plan = new FileOperationPlan();
+                plan.Add(new FileOperationEntry(FileOperationAction.CopyFile, source, destination,
+                    SafeGetFileLength(source), overwrite) { BeforeCommit = validate, PreserveWriteTime = true });
+                return ExecutePlan(plan, progress, null, cancellationToken);
+            }, cancellationToken);
+        }
+
         private static FileOperationResult ExecuteCopyOrMoveInternal(
             string[] sources,
             string destination,
@@ -658,6 +674,11 @@ namespace DotNetCommander
                     destinationStream.Flush(true);
                 }
 
+                if (cancellationToken.IsCancellationRequested)
+                    return false;
+                entry.BeforeCommit?.Invoke();
+                if (entry.PreserveWriteTime)
+                    File.SetLastWriteTimeUtc(temporaryPath, File.GetLastWriteTimeUtc(entry.SourcePath));
                 FileSystemService.CommitTemporaryFile(temporaryPath, entry.DestinationPath, entry.AllowOverwrite);
                 FileSystemService.CopyAttributes(entry.SourcePath, entry.DestinationPath);
                 completedBytes += bytesWrittenThisAttempt;
@@ -788,6 +809,8 @@ namespace DotNetCommander
             public bool AllowOverwrite { get; }
             public bool DeleteSourceAfterCopy { get; }
             public bool CopyCommitted { get; set; }
+            public Action BeforeCommit { get; set; }
+            public bool PreserveWriteTime { get; set; }
         }
 
         private enum FileOperationAction

@@ -19,6 +19,9 @@ namespace DotNetCommander
         private readonly Panel aiPage;
         private readonly Panel fileTypesPage;
         private readonly Panel performancePage;
+        private readonly Panel comparePage;
+        private readonly ComboBox compareAlgorithmComboBox;
+        private readonly CheckBox compareStatisticsCheckBox;
         private readonly ComboBox browserFontComboBox;
         private readonly ComboBox browserRowColorModeComboBox;
 
@@ -107,6 +110,7 @@ namespace DotNetCommander
             categoryListBox.Items.Add(Language.getString("settingsTabAi"));
             categoryListBox.Items.Add(Language.getString("settingsTabFileTypes"));
             categoryListBox.Items.Add(Language.getString("settingsTabPerformance"));
+            categoryListBox.Items.Add(Language.getString("compareSettingsTitle"));
             categoryListBox.SelectedIndexChanged += (_, __) => ShowSelectedPage();
 
             pageHostPanel = new Panel
@@ -122,6 +126,11 @@ namespace DotNetCommander
             aiPage = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
             fileTypesPage = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
             performancePage = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+            comparePage = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), AutoScroll = true };
+            compareAlgorithmComboBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+            foreach (TextDiffAlgorithmDescriptor algorithm in TextDiffAlgorithmRegistry.All)
+                compareAlgorithmComboBox.Items.Add(algorithm);
+            compareStatisticsCheckBox = new CheckBox { AutoSize = true, Text = Language.getString("compareStatistics") };
 
             browserFontComboBox = new ComboBox
             {
@@ -379,6 +388,7 @@ namespace DotNetCommander
             BuildAiPage();
             BuildFileTypesPage();
             BuildPerformancePage();
+            BuildComparePage();
 
             pageHostPanel.Controls.Add(viewPage);
             pageHostPanel.Controls.Add(editorPage);
@@ -387,6 +397,7 @@ namespace DotNetCommander
             pageHostPanel.Controls.Add(aiPage);
             pageHostPanel.Controls.Add(fileTypesPage);
             pageHostPanel.Controls.Add(performancePage);
+            pageHostPanel.Controls.Add(comparePage);
 
             var buttonPanel = new Panel
             {
@@ -619,6 +630,41 @@ namespace DotNetCommander
             performancePage.Controls.Add(CreatePageHeader(Language.getString("settingsPerformanceTitle"), Language.getString("settingsPerformanceIntro")));
         }
 
+        private void BuildComparePage()
+        {
+            var layout = CreateSettingsLayout();
+            AddRow(layout, Language.getString("compareAlgorithm"), compareAlgorithmComboBox);
+            AddRow(layout, string.Empty, compareStatisticsCheckBox);
+            AddRow(layout, string.Empty, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = SystemColors.GrayText,
+                Text = Language.getString("compareStatisticsHint")
+            });
+            var pathBox = new TextBox { ReadOnly = true, Width = 480, Text = TextComparisonStatistics.PathName };
+            AddRow(layout, Language.getString("compareStatisticsPath"), pathBox);
+            var clear = new Button { AutoSize = true, Text = Language.getString("compareStatisticsClear") };
+            clear.Click += (_, __) =>
+            {
+                try
+                {
+                    TextComparisonStatistics.Clear();
+                    MessageBox.Show(this, Language.getString("compareStatisticsCleared"));
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+                {
+                    MessageBox.Show(this, ex.Message, Language.getString("compareLoadFailed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+            AddRow(layout, string.Empty, clear);
+            var header = new Panel { Dock = DockStyle.Top, Height = 76 };
+            header.Controls.Add(new Label { AutoSize = true, Location = new Point(0, 0),
+                Font = DialogStyleService.CreateHeaderFont(), Text = Language.getString("compareSettingsTitle") });
+            header.Controls.Add(new Label { AutoSize = true, Location = new Point(0, 34), ForeColor = SystemColors.GrayText,
+                Text = Language.getString("compareSettingsIntro") });
+            comparePage.Controls.Add(layout);
+            comparePage.Controls.Add(header);
+        }
+
         private void BuildAiPage()
         {
             var layout = CreateSettingsLayout();
@@ -668,6 +714,8 @@ namespace DotNetCommander
 
         private void LoadSettings()
         {
+            compareAlgorithmComboBox.SelectedItem = TextDiffAlgorithmRegistry.Find(Properties.Settings.Default.TextCompareAlgorithm) ?? TextDiffAlgorithmRegistry.Default;
+            compareStatisticsCheckBox.Checked = Properties.Settings.Default.TextCompareStatisticsEnabled;
             SelectLanguageOption(Properties.Settings.Default.UiLanguage);
             SelectFontComboValue(browserFontComboBox, Properties.Settings.Default.BrowserFontName, "Microsoft Sans Serif");
             browserFontSizeNumeric.Value = (decimal)Math.Max(8f, Properties.Settings.Default.BrowserFontSize);
@@ -748,6 +796,8 @@ namespace DotNetCommander
 
         private void SaveSettings()
         {
+            Properties.Settings.Default.TextCompareAlgorithm = (compareAlgorithmComboBox.SelectedItem as TextDiffAlgorithmDescriptor)?.Id ?? TextDiffAlgorithmRegistry.Default.Id;
+            Properties.Settings.Default.TextCompareStatisticsEnabled = compareStatisticsCheckBox.Checked;
             Properties.Settings.Default.UiLanguage = (uiLanguageComboBox.SelectedItem as LanguageOption)?.Value ?? "auto";
             Properties.Settings.Default.BrowserFontName = browserFontComboBox.SelectedItem?.ToString() ?? "Microsoft Sans Serif";
             Properties.Settings.Default.BrowserFontSize = (float)browserFontSizeNumeric.Value;
@@ -890,6 +940,7 @@ namespace DotNetCommander
             aiPage.Visible = categoryListBox.SelectedIndex == 4;
             fileTypesPage.Visible = categoryListBox.SelectedIndex == 5;
             performancePage.Visible = categoryListBox.SelectedIndex == 6;
+            comparePage.Visible = categoryListBox.SelectedIndex == 7;
         }
 
         private void UpdateAiContentControls()

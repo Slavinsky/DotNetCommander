@@ -2,6 +2,8 @@
 <SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="DotNetCommander.Properties" GeneratedClassName="Settings">
   <Profiles />
   <Settings>
+    <Setting Name="TextCompareAlgorithm" Type="System.String" Scope="User"><Value Profile="(Default)">classic</Value></Setting>
+    <Setting Name="TextCompareStatisticsEnabled" Type="System.Boolean" Scope="User"><Value Profile="(Default)">False</Value></Setting>
     <Setting Name="WindowStartPos" Type="System.Drawing.Point" Scope="User">
       <Value Profile="(Default)">-1, -1</Value>
     </Setting>
