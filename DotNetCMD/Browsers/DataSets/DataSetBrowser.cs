@@ -90,7 +90,7 @@ namespace DotNetCommander
         public override IReadOnlyList<BrowserItemInfo> Items => visibleItems;
         public override IReadOnlyList<BrowserItemInfo> SelectedItems => GetSelectedItems();
         public override BrowserPanelCapabilities Capabilities => BrowserPanelCapabilities.Navigate;
-        public string CurrentItemName => SelectedItems.Count == 1 ? SelectedItems[0].Name : null;
+        public override string CurrentItemName => SelectedItems.Count == 1 ? SelectedItems[0].Name : null;
         public string SelectedLocation => SelectedItems.Count == 1 ? SelectedItems[0].Location : null;
 
         private bool IsTableRows => internalPath.StartsWith("table/", StringComparison.OrdinalIgnoreCase);
@@ -114,12 +114,13 @@ namespace DotNetCommander
             loadCancellation?.Cancel();
             loadCancellation?.Dispose();
             loadCancellation = new CancellationTokenSource();
+            CancellationToken token = loadCancellation.Token;
             DataSetPath = Path.GetFullPath(path);
             SetLoading(true, Language.getString("dataSetReading"));
             frmWait waitForm = null;
             try
             {
-                Task<DataSet> loadTask = DataSetCatalogService.ReadAsync(DataSetPath, loadCancellation.Token);
+                Task<DataSet> loadTask = DataSetCatalogService.ReadAsync(DataSetPath, token);
                 if (await Task.WhenAny(loadTask, Task.Delay(1000)) != loadTask &&
                     !IsDisposed &&
                     FindForm() is Form owner &&
@@ -131,6 +132,11 @@ namespace DotNetCommander
                 }
 
                 DataSet loaded = await loadTask;
+                if (IsDisposed || token.IsCancellationRequested)
+                {
+                    loaded.Dispose();
+                    return false;
+                }
                 dataSet?.Dispose();
                 dataSet = loaded;
                 internalPath = string.Empty;
@@ -143,6 +149,8 @@ namespace DotNetCommander
             }
             catch (Exception ex)
             {
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 if (reportFailure)
                 {
                     LogService.LogException("DataSetBrowser.OpenDataSetAsync", ex);
@@ -162,7 +170,8 @@ namespace DotNetCommander
                     waitForm.Close();
                     waitForm.Dispose();
                 }
-                SetLoading(false, string.Empty);
+                if (!IsDisposed && !token.IsCancellationRequested)
+                    SetLoading(false, string.Empty);
             }
         }
 
@@ -245,7 +254,21 @@ namespace DotNetCommander
             return true;
         }
 
-        public void FocusItems()
+        internal override BrowserStatusInfo GetStatusInfo()
+        {
+            BrowserStatusInfo info = base.GetStatusInfo();
+            if (Items.Count == 0)
+                info.FileCount = TotalItemCount;
+            if (info.SelectedCount == 1)
+            {
+                info.CurrentItemPath = DataSetPath + " :: " + SelectedItems[0].Location;
+                info.CurrentItemModifiedText = null;
+                info.CurrentItemSizeBytes = null;
+            }
+            return info;
+        }
+
+        public override void FocusItems()
         {
             grid.Focus();
         }
@@ -331,7 +354,8 @@ namespace DotNetCommander
                 if (grid.Rows[0].Cells.Count > 0)
                     grid.CurrentCell = grid.Rows[0].Cells[0];
             }
-            grid.Focus();
+            if (ContainsFocus)
+                grid.Focus();
         }
 
         private void AddressBar_ButtonClick(object sender, EventArgs e)

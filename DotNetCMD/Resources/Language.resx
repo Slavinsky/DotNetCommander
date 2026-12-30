@@ -519,7 +519,7 @@
     <value>Toggle Quick View</value>
   </data>
   <data name="helpNewFileDialog" xml:space="preserve">
-    <value>New file dialog</value>
+    <value>New document</value>
   </data>
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Copy in place</value>
@@ -1551,6 +1551,9 @@ Esc - Close editor</value></data>
   <data name="chatReady" xml:space="preserve"><value>Ready</value></data>
   <data name="chatStopped" xml:space="preserve"><value>Generation stopped. Any partial response has been saved.</value></data>
   <data name="chatNewTitle" xml:space="preserve"><value>New conversation</value></data>
+  <data name="textUntitled" xml:space="preserve"><value>Untitled</value></data>
+  <data name="textSaveChanges" xml:space="preserve"><value>Save changes before continuing?</value></data>
+  <data name="chatAutoTitle" xml:space="preserve"><value>Suggest title with model</value></data>
   <data name="chatWindowTitle" xml:space="preserve"><value>AI Chat</value></data>
   <data name="chatAssistant" xml:space="preserve"><value>Assistant</value></data>
   <data name="chatUser" xml:space="preserve"><value>You</value></data>
@@ -1681,4 +1684,14 @@ Esc - Close editor</value></data>
   <data name="dcLegend" xml:space="preserve"><value>≈ metadata/size; = content; ≠ different; ? unknown; → / ← copy; – no action.</value></data>
   <data name="dcStatus" xml:space="preserve"><value>Status</value></data>
   <data name="dcFolderShort" xml:space="preserve"><value>DIR</value></data>
+  <data name="settingsImportTitle" xml:space="preserve"><value>Import settings...</value></data>
+  <data name="settingsImportDescription" xml:space="preserve"><value>Select a previous configuration. The original file will not be changed.</value></data>
+  <data name="settingsImportVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="settingsImportModified" xml:space="preserve"><value>Modified</value></data>
+  <data name="settingsImportPath" xml:space="preserve"><value>Configuration path</value></data>
+  <data name="settingsImportButton" xml:space="preserve"><value>Import</value></data>
+  <data name="settingsImportSelect" xml:space="preserve"><value>Select a configuration to import.</value></data>
+  <data name="settingsImportConfirm" xml:space="preserve"><value>Import these settings? Existing settings will be replaced after a backup is created.</value></data>
+  <data name="settingsImportNoValues" xml:space="preserve"><value>No compatible settings were found.</value></data>
+  <data name="settingsImportComplete" xml:space="preserve"><value>Imported: {0}; skipped: {1}. Restart the application to apply all settings.</value></data>
 </root>

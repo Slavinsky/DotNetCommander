@@ -83,7 +83,17 @@ namespace DotNetCommander
         public event EventHandler LeaveArchiveRequested;
         public event EventHandler NavigateBackRequested;
 
-        internal void FocusItems()
+        internal override BrowserStatusInfo GetStatusInfo()
+        {
+            BrowserStatusInfo info = base.GetStatusInfo();
+            if (info.SelectedCount == 1)
+            {
+                info.CurrentItemPath = ArchivePath + " :: /" + SelectedItems[0].Location;
+            }
+            return info;
+        }
+
+        public override void FocusItems()
         {
             archiveView.Focus();
         }
@@ -101,7 +111,7 @@ namespace DotNetCommander
             .Select(ToBrowserItemInfo)
             .ToArray();
         public override BrowserPanelCapabilities Capabilities => BrowserPanelCapabilities.ReadOnlyVirtual;
-        public string CurrentItemName
+        public override string CurrentItemName
         {
             get
             {
@@ -146,11 +156,23 @@ namespace DotNetCommander
             }
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                loadCancellation?.Cancel();
+                loadCancellation?.Dispose();
+                loadCancellation = null;
+            }
+            base.Dispose(disposing);
+        }
+
         public async Task<bool> OpenArchiveAsync(string archivePath)
         {
             loadCancellation?.Cancel();
             loadCancellation?.Dispose();
             loadCancellation = new CancellationTokenSource();
+            CancellationToken token = loadCancellation.Token;
             ArchivePath = Path.GetFullPath(archivePath);
             internalPath = string.Empty;
             SetLoading(true, Language.getString("archiveReadingCatalog"));
@@ -159,7 +181,9 @@ namespace DotNetCommander
             {
                 IReadOnlyList<ArchiveCatalogEntry> entries = await ArchiveCatalogService.ReadCatalogAsync(
                     ArchivePath,
-                    loadCancellation.Token);
+                    token);
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 catalog.Clear();
                 catalog.AddRange(entries);
                 RenderCurrentPath();
@@ -171,13 +195,16 @@ namespace DotNetCommander
             }
             catch (Exception ex)
             {
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 LogService.LogException("ArchiveBrowser.OpenArchiveAsync", ex);
                 MessageBox.Show(FindForm(), ex.Message, Language.getString("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             finally
             {
-                SetLoading(false, string.Empty);
+                if (!IsDisposed && !token.IsCancellationRequested)
+                    SetLoading(false, string.Empty);
             }
         }
 
@@ -230,7 +257,7 @@ namespace DotNetCommander
                 CancellationToken.None);
         }
 
-        public void ApplyUserSettings(Font browserFont, FileBrowser.BrowserColumnWidths widths, System.Windows.Forms.View view)
+        public void ApplyUserSettings(Font browserFont, BrowserColumnWidths widths, System.Windows.Forms.View view)
         {
             if (browserFont != null)
             {
@@ -385,8 +412,10 @@ namespace DotNetCommander
                 archiveView.Items[0].Selected = true;
             }
 
-            archiveView.Focus();
-            QueueIconLoading();
+            if (ContainsFocus)
+                archiveView.Focus();
+            if (Visible)
+                QueueIconLoading();
         }
 
         private IEnumerable<ArchiveViewItem> BuildChildren(string path)
@@ -442,6 +471,13 @@ namespace DotNetCommander
             listItem.SubItems.Add(item.IsDirectory ? string.Empty : item.Length.ToString("N0", CultureInfo.CurrentCulture));
             listItem.SubItems.Add(item.Modified?.ToString("g", CultureInfo.CurrentCulture) ?? string.Empty);
             return listItem;
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible && IsHandleCreated)
+                QueueIconLoading();
         }
 
         private void QueueIconLoading()
@@ -508,7 +544,7 @@ namespace DotNetCommander
             using (largeIcon)
             {
                 string key = smallIcon?.Key ?? largeIcon?.Key;
-                if (generation != iconGeneration || string.IsNullOrWhiteSpace(key))
+                if (IsDisposed || generation != iconGeneration || string.IsNullOrWhiteSpace(key))
                 {
                     return;
                 }

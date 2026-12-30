@@ -13,9 +13,14 @@
         /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing)
             {
-                components.Dispose();
+                Application.RemoveMessageFilter(modifierKeyMessageFilter);
+                // Quick View can detach the passive side from the control tree.
+                if (leftPanelHost?.Parent == null) leftPanelHost?.Dispose();
+                if (rightPanelHost?.Parent == null) rightPanelHost?.Dispose();
+                if (quickViewControl?.Parent == null) quickViewControl?.Dispose();
+                components?.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -42,8 +47,8 @@
       this.toolStripDrivers = new System.Windows.Forms.ToolStrip();
       this.imageListDrivers = new System.Windows.Forms.ImageList(this.components);
       this.splitContainer1 = new System.Windows.Forms.SplitContainer();
-      this.fileBrowserLeft = new DotNetCommander.FileBrowser();
-      this.fileBrowserRight = new DotNetCommander.FileBrowser();
+      this.leftPanelHost = new DotNetCommander.BrowserPanelHost();
+      this.rightPanelHost = new DotNetCommander.BrowserPanelHost();
       this.toolStripButtons = new System.Windows.Forms.ToolStrip();
       this.toolStripCommandLine = new System.Windows.Forms.ToolStrip();
       this.toolStripLabelCommandPath = new System.Windows.Forms.ToolStripLabel();
@@ -148,41 +153,41 @@
       // 
       // splitContainer1.Panel1
       // 
-      this.splitContainer1.Panel1.Controls.Add(this.fileBrowserLeft);
+      this.splitContainer1.Panel1.Controls.Add(this.leftPanelHost);
       this.splitContainer1.Panel1.Padding = new System.Windows.Forms.Padding(3);
       // 
       // splitContainer1.Panel2
       // 
-      this.splitContainer1.Panel2.Controls.Add(this.fileBrowserRight);
+      this.splitContainer1.Panel2.Controls.Add(this.rightPanelHost);
       this.splitContainer1.Panel2.Padding = new System.Windows.Forms.Padding(3);
       this.splitContainer1.Size = new System.Drawing.Size(756, 374);
       this.splitContainer1.SplitterDistance = 375;
       this.splitContainer1.TabIndex = 5;
       // 
-      // fileBrowserLeft
+      // leftPanelHost
       // 
-      this.fileBrowserLeft.BackColor = System.Drawing.SystemColors.Control;
-      this.fileBrowserLeft.Dock = System.Windows.Forms.DockStyle.Fill;
-      this.fileBrowserLeft.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-      this.fileBrowserLeft.Location = new System.Drawing.Point(3, 3);
-      this.fileBrowserLeft.Margin = new System.Windows.Forms.Padding(4);
-      this.fileBrowserLeft.Name = "fileBrowserLeft";
-      this.fileBrowserLeft.Size = new System.Drawing.Size(365, 419);
-      this.fileBrowserLeft.TabIndex = 4;
-      this.fileBrowserLeft.PathChange += new DotNetCommander.FileBrowser.PathChangeHandler(this.fileBrowser_PathChange);
-      this.fileBrowserLeft.Enter += new System.EventHandler(this.fileBrowser_Enter);
+      this.leftPanelHost.BackColor = System.Drawing.SystemColors.Control;
+      this.leftPanelHost.Dock = System.Windows.Forms.DockStyle.Fill;
+      this.leftPanelHost.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
+      this.leftPanelHost.Location = new System.Drawing.Point(3, 3);
+      this.leftPanelHost.Margin = new System.Windows.Forms.Padding(4);
+      this.leftPanelHost.Name = "leftPanelHost";
+      this.leftPanelHost.Size = new System.Drawing.Size(365, 419);
+      this.leftPanelHost.TabIndex = 4;
+      this.leftPanelHost.BrowserLocationChanged += this.PanelHost_LocationChanged;
+      this.leftPanelHost.Activated += new System.EventHandler(this.PanelHost_Enter);
       // 
-      // fileBrowserRight
+      // rightPanelHost
       // 
-      this.fileBrowserRight.Dock = System.Windows.Forms.DockStyle.Fill;
-      this.fileBrowserRight.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-      this.fileBrowserRight.Location = new System.Drawing.Point(3, 3);
-      this.fileBrowserRight.Margin = new System.Windows.Forms.Padding(4);
-      this.fileBrowserRight.Name = "fileBrowserRight";
-      this.fileBrowserRight.Size = new System.Drawing.Size(367, 419);
-      this.fileBrowserRight.TabIndex = 4;
-      this.fileBrowserRight.PathChange += new DotNetCommander.FileBrowser.PathChangeHandler(this.fileBrowser_PathChange);
-      this.fileBrowserRight.Enter += new System.EventHandler(this.fileBrowser_Enter);
+      this.rightPanelHost.Dock = System.Windows.Forms.DockStyle.Fill;
+      this.rightPanelHost.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
+      this.rightPanelHost.Location = new System.Drawing.Point(3, 3);
+      this.rightPanelHost.Margin = new System.Windows.Forms.Padding(4);
+      this.rightPanelHost.Name = "rightPanelHost";
+      this.rightPanelHost.Size = new System.Drawing.Size(367, 419);
+      this.rightPanelHost.TabIndex = 4;
+      this.rightPanelHost.BrowserLocationChanged += this.PanelHost_LocationChanged;
+      this.rightPanelHost.Activated += new System.EventHandler(this.PanelHost_Enter);
       // 
       // toolStripButtons
       // 
@@ -294,8 +299,8 @@
         private System.Windows.Forms.ToolStrip toolStripCommandLine;
         private System.Windows.Forms.ToolStripLabel toolStripLabelCommandPath;
         private System.Windows.Forms.ToolStripTextBox toolStripTextBoxCommand;
-        private FileBrowser fileBrowserLeft;
-        private FileBrowser fileBrowserRight;
+        private BrowserPanelHost leftPanelHost;
+        private BrowserPanelHost rightPanelHost;
         private System.Windows.Forms.ToolStripMenuItem dateiToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem bearbeitenToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem ansichtToolStripMenuItem1;

@@ -32,7 +32,7 @@ namespace DotNetCommander
         private string internalPath = string.Empty;
         private int sortColumn = 2;
         private bool sortAscending = true;
-        private FileBrowser.BrowserColumnWidths columnWidths;
+        private BrowserColumnWidths columnWidths;
 
         public GedcomBrowser()
         {
@@ -99,7 +99,7 @@ namespace DotNetCommander
             .Select(entry => entry.Info)
             .ToArray();
         public override BrowserPanelCapabilities Capabilities => BrowserPanelCapabilities.Navigate;
-        public string CurrentItemName => GetCurrentEntry()?.Info.Name;
+        public override string CurrentItemName => GetCurrentEntry()?.Info.Name;
         public GedcomPersonEntry SelectedPerson => browserView.SelectedItems.Count == 1
             ? (browserView.SelectedItems[0].Tag as ViewEntry)?.Model as GedcomPersonEntry
             : null;
@@ -129,7 +129,19 @@ namespace DotNetCommander
                 .ToArray();
         }
 
-        internal void FocusItems()
+        internal override BrowserStatusInfo GetStatusInfo()
+        {
+            BrowserStatusInfo info = base.GetStatusInfo();
+            if (info.SelectedCount == 1)
+            {
+                info.CurrentItemPath = GedcomPath + " :: " + SelectedItems[0].Location;
+                info.CurrentItemModifiedText = SelectedItems[0].Modified?.ToShortDateString();
+                info.CurrentItemSizeBytes = null;
+            }
+            return info;
+        }
+
+        public override void FocusItems()
         {
             browserView.Focus();
         }
@@ -152,11 +164,15 @@ namespace DotNetCommander
             loadCancellation?.Cancel();
             loadCancellation?.Dispose();
             loadCancellation = new CancellationTokenSource();
+            CancellationToken token = loadCancellation.Token;
             GedcomPath = Path.GetFullPath(gedcomPath);
             SetLoading(true, Language.getString("gedcomReadingCatalog"));
             try
             {
-                catalog = await GedcomCatalogService.ReadAsync(GedcomPath, loadCancellation.Token);
+                var loaded = await GedcomCatalogService.ReadAsync(GedcomPath, token);
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
+                catalog = loaded;
                 internalPath = string.Empty;
                 RenderCurrentLocation();
                 return true;
@@ -167,13 +183,16 @@ namespace DotNetCommander
             }
             catch (Exception ex)
             {
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 LogService.LogException("GedcomBrowser.OpenGedcomAsync", ex);
                 MessageBox.Show(FindForm(), ex.Message, Language.getString("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             finally
             {
-                SetLoading(false, string.Empty);
+                if (!IsDisposed && !token.IsCancellationRequested)
+                    SetLoading(false, string.Empty);
             }
         }
 
@@ -255,7 +274,7 @@ namespace DotNetCommander
             return true;
         }
 
-        public void ApplyUserSettings(Font browserFont, FileBrowser.BrowserColumnWidths widths, System.Windows.Forms.View view)
+        public void ApplyUserSettings(Font browserFont, BrowserColumnWidths widths, System.Windows.Forms.View view)
         {
             columnWidths = widths;
             if (browserFont != null)
@@ -346,7 +365,8 @@ namespace DotNetCommander
             RaiseLocationChanged(DisplayLocation);
             if (browserView.Items.Count > 0)
                 browserView.Items[0].Selected = true;
-            browserView.Focus();
+            if (ContainsFocus)
+                browserView.Focus();
         }
 
         private void RenderRoot()

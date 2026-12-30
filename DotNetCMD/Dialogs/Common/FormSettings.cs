@@ -9,7 +9,7 @@ namespace DotNetCommander
 {
     public sealed class FormSettings : Form
     {
-        private readonly FileBrowser.BrowserColumnWidths initialColumnWidths;
+        private readonly BrowserColumnWidths initialColumnWidths;
         private readonly ListBox categoryListBox;
         private readonly Panel pageHostPanel;
         private readonly Panel viewPage;
@@ -87,7 +87,7 @@ namespace DotNetCommander
         private readonly Label dialogPreviewEmphasisLabel;
         private readonly Label dialogPreviewCaptionLabel;
 
-        public FormSettings(FileBrowser.BrowserColumnWidths initialColumnWidths)
+        public FormSettings(BrowserColumnWidths initialColumnWidths)
         {
             this.initialColumnWidths = initialColumnWidths;
             Text = Language.getString("options");
@@ -621,6 +621,20 @@ namespace DotNetCommander
                 Text = Language.getString("settingsStorage")
             };
 
+            var importSettingsButton = new Button { Dock = DockStyle.Top, Height = 34, Text = Language.getString("settingsImportTitle") };
+            importSettingsButton.Click += (_, __) =>
+            {
+                try
+                {
+                    if (SettingsImportDialog.ShowImport(this)) LoadSettings();
+                }
+                catch (Exception ex)
+                {
+                    LogService.LogException("FormSettings.Import", ex);
+                    MessageBox.Show(this, ex.Message, Language.getString("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+            performancePage.Controls.Add(importSettingsButton);
             performancePage.Controls.Add(storageHintLabel);
             performancePage.Controls.Add(settingsPathTextBox);
             performancePage.Controls.Add(storageLabel);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -19,14 +19,15 @@ namespace DotNetCommander
     
     public partial class AppForm : Form
     {
-        FileBrowser lastFileBrowser = null;
+        BrowserPanelHost activePanelHost = null;
         private readonly CommandService commandService = new CommandService();
-        private readonly Dictionary<FileBrowser, Dictionary<string, string>> browserDrivePaths = new Dictionary<FileBrowser, Dictionary<string, string>>();
-        private readonly Dictionary<FileBrowser, ToolStripButton> archiveDeviceButtons = new Dictionary<FileBrowser, ToolStripButton>();
+        private readonly Dictionary<BrowserPanelHost, Dictionary<string, string>> browserDrivePaths = new Dictionary<BrowserPanelHost, Dictionary<string, string>>();
+        private readonly Dictionary<BrowserPanelHost, ToolStripButton> archiveDeviceButtons = new Dictionary<BrowserPanelHost, ToolStripButton>();
         private const string AiChatsDeviceTag = "ai-chats:";
         private ToolStripButton aiChatsDeviceButton;
         private QuickViewControl quickViewControl;
         private int quickViewGeneration;
+        private bool quickViewUpdateQueued;
         private bool quickViewEnabled;
         private ToolStripLabel functionModifierLabel;
         private ToolStripButton quickViewButton;
@@ -48,22 +49,22 @@ namespace DotNetCommander
             InitializeComponent();
             splitContainer1.BringToFront();
             modifierKeyMessageFilter = new ModifierKeyMessageFilter(UpdateCommandButtonLabels, TryHandlePanelSwitchMessage);
-            browserDrivePaths[fileBrowserLeft] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            browserDrivePaths[fileBrowserRight] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            browserDrivePaths[leftPanelHost] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            browserDrivePaths[rightPanelHost] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             RestoreRememberedDrivePaths();
 
-            fileBrowserLeft.SelectionChanged += FileBrowser_SelectionChanged;
-            fileBrowserRight.SelectionChanged += FileBrowser_SelectionChanged;
-            fileBrowserLeft.AdjacentPanelRequested += FileBrowser_AdjacentPanelRequested;
-            fileBrowserRight.AdjacentPanelRequested += FileBrowser_AdjacentPanelRequested;
-            fileBrowserLeft.CompoundPayloadExportRequested += FileBrowser_CompoundPayloadExportRequested;
-            fileBrowserRight.CompoundPayloadExportRequested += FileBrowser_CompoundPayloadExportRequested;
-            fileBrowserLeft.ArchiveDeviceChanged += FileBrowser_ArchiveDeviceChanged;
-            fileBrowserRight.ArchiveDeviceChanged += FileBrowser_ArchiveDeviceChanged;
-            fileBrowserLeft.FeedToPanelRequested += FileBrowser_FeedToPanelRequested;
-            fileBrowserRight.FeedToPanelRequested += FileBrowser_FeedToPanelRequested;
-            fileBrowserLeft.ChatConversationActivated += FileBrowser_ChatConversationActivated;
-            fileBrowserRight.ChatConversationActivated += FileBrowser_ChatConversationActivated;
+            leftPanelHost.SelectionChanged += PanelHost_SelectionChanged;
+            rightPanelHost.SelectionChanged += PanelHost_SelectionChanged;
+            leftPanelHost.AdjacentPanelRequested += PanelHost_AdjacentPanelRequested;
+            rightPanelHost.AdjacentPanelRequested += PanelHost_AdjacentPanelRequested;
+            leftPanelHost.CompoundPayloadExportRequested += PanelHost_CompoundPayloadExportRequested;
+            rightPanelHost.CompoundPayloadExportRequested += PanelHost_CompoundPayloadExportRequested;
+            leftPanelHost.ArchiveDeviceChanged += PanelHost_ArchiveDeviceChanged;
+            rightPanelHost.ArchiveDeviceChanged += PanelHost_ArchiveDeviceChanged;
+            leftPanelHost.FeedToPanelRequested += PanelHost_FeedToPanelRequested;
+            rightPanelHost.FeedToPanelRequested += PanelHost_FeedToPanelRequested;
+            leftPanelHost.ChatConversationActivated += PanelHost_ChatConversationActivated;
+            rightPanelHost.ChatConversationActivated += PanelHost_ChatConversationActivated;
 
             functionModifierLabel = new ToolStripLabel
             {
@@ -204,11 +205,11 @@ namespace DotNetCommander
             copyRelativePathsItem.Enabled = false;
             parent.DropDownOpening += (_, __) =>
             {
-                FileBrowser active = lastFileBrowser ?? fileBrowserLeft;
-                bool canCopySelection = active != null && !active.IsVirtualMode && active.SelectedItems.Count > 0;
+                BrowserPanelHost active = activePanelHost ?? leftPanelHost;
+                bool canCopySelection = active != null && !active.IsVirtualMode && active.ActiveBrowser.SelectedItems.Count > 0;
                 copyPathsItem.Enabled = canCopySelection;
                 copyNamesItem.Enabled = canCopySelection;
-                copyRelativePathsItem.Enabled = canCopySelection && !string.IsNullOrWhiteSpace(active.CurrentPath);
+                copyRelativePathsItem.Enabled = canCopySelection && !string.IsNullOrWhiteSpace(active.PhysicalPath);
             };
             parent.DropDownItems.Add(copyPathsItem);
             parent.DropDownItems.Add(copyNamesItem);
@@ -256,17 +257,17 @@ namespace DotNetCommander
 
         private void OpenDirectoryComparison(object sender, EventArgs e)
         {
-            if (fileBrowserLeft.IsVirtualMode || fileBrowserRight.IsVirtualMode)
+            if (leftPanelHost.IsVirtualMode || rightPanelHost.IsVirtualMode)
             {
                 MessageBox.Show(this, Language.getString("dcPhysical"), Language.getString("dcTitle"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            var selection = fileBrowserLeft.SelectedItems.Concat(fileBrowserRight.SelectedItems).Select(item => item.Name);
-            var window = new FormDirectoryComparison(fileBrowserLeft.CurrentPath, fileBrowserRight.CurrentPath, selection, (isLeft, entry) =>
+            var selection = leftPanelHost.ActiveBrowser.SelectedItems.Concat(rightPanelHost.ActiveBrowser.SelectedItems).Select(item => item.Name);
+            var window = new FormDirectoryComparison(leftPanelHost.PhysicalPath, rightPanelHost.PhysicalPath, selection, (isLeft, entry) =>
             {
-                FileBrowser browser = isLeft ? fileBrowserLeft : fileBrowserRight;
-                browser.browseTo(entry.IsDirectory ? entry.FullPath : Path.GetDirectoryName(entry.FullPath));
-                if (!entry.IsDirectory) browser.selectFile(Path.GetFileName(entry.FullPath));
+                BrowserPanelHost browser = isLeft ? leftPanelHost : rightPanelHost;
+                browser.BrowsePhysical(entry.IsDirectory ? entry.FullPath : Path.GetDirectoryName(entry.FullPath));
+                if (!entry.IsDirectory) browser.FileSystem.selectFile(Path.GetFileName(entry.FullPath));
             });
             window.Show(this);
         }
@@ -303,53 +304,59 @@ namespace DotNetCommander
 
         private void Edit_Cut(object sender, EventArgs e)
         {
-            commandService.CopySelectionToClipboard(lastFileBrowser ?? fileBrowserLeft);
+            commandService.CopySelectionToClipboard(activePanelHost ?? leftPanelHost);
         }
 
         private void Edit_Paste(object sender, EventArgs e)
         {
-            commandService.PasteFromClipboard(lastFileBrowser ?? fileBrowserLeft, CopyComplete, this);
+            commandService.PasteFromClipboard(activePanelHost ?? leftPanelHost, CopyComplete, this);
         }
 
         private void Edit_CopyPathsAsText(object sender, EventArgs e)
         {
-            commandService.CopySelectionPathsAsText(lastFileBrowser ?? fileBrowserLeft, this);
+            commandService.CopySelectionPathsAsText(activePanelHost ?? leftPanelHost, this);
         }
 
         private void Edit_CopyNamesAsText(object sender, EventArgs e)
         {
-            commandService.CopySelectionNamesAsText(lastFileBrowser ?? fileBrowserLeft, this);
+            commandService.CopySelectionNamesAsText(activePanelHost ?? leftPanelHost, this);
         }
 
         private void Edit_CopyRelativePathsAsText(object sender, EventArgs e)
         {
-            commandService.CopySelectionRelativePathsAsText(lastFileBrowser ?? fileBrowserLeft, this);
+            commandService.CopySelectionRelativePathsAsText(activePanelHost ?? leftPanelHost, this);
         }
 
         private void Edit_Rename(object sender, EventArgs e)
         {
-            if (lastFileBrowser?.IsChatMode == true)
+            if (activePanelHost?.ActiveBrowser is ChatBrowser chat)
             {
-                lastFileBrowser.RenameChatSelection();
+                chat.RenameSelection();
                 return;
             }
-            commandService.RenameSelection(lastFileBrowser);
+            commandService.RenameSelection(activePanelHost);
         }
 
         private void Edit_NewFile(object sender, EventArgs e)
         {
-            commandService.CreateNewFile(lastFileBrowser ?? fileBrowserLeft, this);
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+            if (source.ActiveBrowser is ChatBrowser chat)
+            {
+                OpenChat(source, chat, null);
+                return;
+            }
+            commandService.CreateNewFile(source, this);
         }
 
         private void Edit_NewFileInline(object sender, EventArgs e)
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-            if (source?.IsChatMode == true)
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+            if (source.ActiveBrowser is ChatBrowser chat)
             {
-                source.CreateChatConversation();
+                chat.CreateConversation();
                 return;
             }
-            commandService.CreateNewFileInline(source, this, source?.GetCurrentItemName());
+            commandService.CreateNewFileInline(source, this, source?.ActiveBrowser.CurrentItemName);
         }
 
         private void ToggleStatusBarVisibility(object sender, EventArgs e)
@@ -380,23 +387,23 @@ namespace DotNetCommander
              */
             String startPath = OS.GetStartPath();
 
-            fileBrowserRight.RestoreRecentLocations(Properties.Settings.Default.RightBrowserRecentLocations);
-            fileBrowserLeft.RestoreRecentLocations(Properties.Settings.Default.LeftBrowserRecentLocations);
+            rightPanelHost.RestoreRecentLocations(Properties.Settings.Default.RightBrowserRecentLocations);
+            leftPanelHost.RestoreRecentLocations(Properties.Settings.Default.LeftBrowserRecentLocations);
 
             if (Properties.Settings.Default.RightBrowserLastPath.Length > 0 && FileSystemService.DirectoryExists(Properties.Settings.Default.RightBrowserLastPath))
-                fileBrowserRight.browseTo(Properties.Settings.Default.RightBrowserLastPath);
+                rightPanelHost.BrowsePhysical(Properties.Settings.Default.RightBrowserLastPath);
             else
-                fileBrowserRight.browseTo(startPath);
+                rightPanelHost.BrowsePhysical(startPath);
 
       /*
        * Linker Browser Initialisieren
        */
       if (Properties.Settings.Default.LeftBrowserLastPath.Length > 0 && FileSystemService.DirectoryExists(Properties.Settings.Default.LeftBrowserLastPath))
-        fileBrowserLeft.browseTo(Properties.Settings.Default.LeftBrowserLastPath);
+        leftPanelHost.BrowsePhysical(Properties.Settings.Default.LeftBrowserLastPath);
       else
-        fileBrowserLeft.browseTo(startPath);
-            lastFileBrowser = fileBrowserLeft;
-            UpdateCommandLinePrompt();
+        leftPanelHost.BrowsePhysical(startPath);
+            activePanelHost = leftPanelHost;
+            PanelHost_PathChange(leftPanelHost, leftPanelHost.DisplayLocation);
         }
 
         private void toolStripButton_Click(object sender, EventArgs e)
@@ -409,15 +416,13 @@ namespace DotNetCommander
             }
             if (Button.Tag is ArchiveDeviceTag archiveDevice)
             {
-                lastFileBrowser = archiveDevice.Browser;
-                archiveDevice.Browser.ActivateArchiveDevice();
-                fileBrowser_PathChange(archiveDevice.Browser, archiveDevice.Browser.DisplayLocation);
+                archiveDevice.Browser.ActivatePanel();
                 return;
             }
 
-            FileBrowser targetBrowser = lastFileBrowser ?? fileBrowserLeft;
+            BrowserPanelHost targetBrowser = activePanelHost ?? leftPanelHost;
             string targetPath = GetDriveNavigationPath(targetBrowser, Button.Tag?.ToString());
-            targetBrowser.browseTo(targetPath);
+            targetBrowser.BrowsePhysical(targetPath);
         }
 
         private void AppForm_Resize(object sender, EventArgs e)
@@ -460,7 +465,7 @@ namespace DotNetCommander
         {
             if (keyData == (Keys.Control | Keys.D))
             {
-                (lastFileBrowser ?? fileBrowserLeft).ShowFavorites();
+                (activePanelHost ?? leftPanelHost).ShowFavorites();
                 return true;
             }
             if (keyData == (Keys.Control | Keys.Shift | Keys.D))
@@ -471,12 +476,12 @@ namespace DotNetCommander
             // Обработка горячих клавиш
             if (keyData == (Keys.Control | Keys.PageUp))
             {
-                (lastFileBrowser ?? fileBrowserLeft).NavigateParent();
+                (activePanelHost ?? leftPanelHost).NavigateParent();
                 return true;
             }
             if (keyData == (Keys.Control | Keys.PageDown))
             {
-                _ = (lastFileBrowser ?? fileBrowserLeft).OpenSelectedContainerAsync(includeCompound: true);
+                _ = (activePanelHost ?? leftPanelHost).OpenSelectedContainerAsync(includeCompound: true);
                 return true;
             }
             if (keyData == (Keys.Control | Keys.L))
@@ -492,31 +497,31 @@ namespace DotNetCommander
             }
             if (keyData == Keys.Multiply)
             {
-                FileBrowser focusedBrowser = fileBrowserLeft.IsPhysicalFileListFocused
-                    ? fileBrowserLeft
-                    : fileBrowserRight.IsPhysicalFileListFocused ? fileBrowserRight : null;
-                if (focusedBrowser != null && focusedBrowser.InvertPhysicalSelection())
+                BrowserPanelHost focusedBrowser = leftPanelHost.IsPhysicalFileListFocused
+                    ? leftPanelHost
+                    : rightPanelHost.IsPhysicalFileListFocused ? rightPanelHost : null;
+                if (focusedBrowser != null && focusedBrowser.FileSystem.InvertPhysicalSelection())
                     return true;
             }
             if (keyData == Keys.Add || keyData == Keys.Subtract)
             {
-                FileBrowser focusedBrowser = fileBrowserLeft.IsPhysicalFileListFocused
-                    ? fileBrowserLeft
-                    : fileBrowserRight.IsPhysicalFileListFocused ? fileBrowserRight : null;
+                BrowserPanelHost focusedBrowser = leftPanelHost.IsPhysicalFileListFocused
+                    ? leftPanelHost
+                    : rightPanelHost.IsPhysicalFileListFocused ? rightPanelHost : null;
                 if (focusedBrowser != null)
                 {
                     bool selectMatches = keyData == Keys.Add;
                     using var dialog = new FormSelectionMask(selectMatches);
                     if (dialog.ShowDialog(this) == DialogResult.OK)
-                        focusedBrowser.ApplyPhysicalSelectionMask(dialog.Mask, selectMatches);
+                        focusedBrowser.FileSystem.ApplyPhysicalSelectionMask(dialog.Mask, selectMatches);
                     return true;
                 }
             }
             if (keyData == (Keys.Control | Keys.Shift | Keys.C))
             {
-                FileBrowser focusedBrowser = fileBrowserLeft.IsPhysicalFileListFocused
-                    ? fileBrowserLeft
-                    : fileBrowserRight.IsPhysicalFileListFocused ? fileBrowserRight : null;
+                BrowserPanelHost focusedBrowser = leftPanelHost.IsPhysicalFileListFocused
+                    ? leftPanelHost
+                    : rightPanelHost.IsPhysicalFileListFocused ? rightPanelHost : null;
                 if (focusedBrowser != null)
                 {
                     commandService.CopySelectionPathsAsText(focusedBrowser, this);
@@ -635,7 +640,7 @@ namespace DotNetCommander
 
         private bool TryHandlePanelSwitchMessage(Message message)
         {
-            if (message.Msg != 0x0100 || Form.ActiveForm != this)
+            if (message.Msg != 0x0100)
             {
                 return false;
             }
@@ -652,6 +657,8 @@ namespace DotNetCommander
                 return false;
             }
 
+            // A nested browser can have focus while WinForms reports no ActiveForm.
+            // Restrict the shortcut using the window that received the key.
             Control sourceControl = Control.FromHandle(message.HWnd);
             if (sourceControl == null || (sourceControl != this && sourceControl.FindForm() != this))
             {
@@ -664,12 +671,12 @@ namespace DotNetCommander
 
         private void ActivateAdjacentPanel()
         {
-            FileBrowser currentBrowser = lastFileBrowser ?? fileBrowserLeft;
-            FileBrowser targetBrowser = currentBrowser == fileBrowserRight
-                ? fileBrowserLeft
-                : fileBrowserRight;
+            BrowserPanelHost currentBrowser = activePanelHost ?? leftPanelHost;
+            BrowserPanelHost targetBrowser = currentBrowser == rightPanelHost
+                ? leftPanelHost
+                : rightPanelHost;
 
-            lastFileBrowser = targetBrowser;
+            activePanelHost = targetBrowser;
             if (quickViewEnabled)
             {
                 ConfigureQuickViewHost();
@@ -678,22 +685,22 @@ namespace DotNetCommander
             targetBrowser.ActivatePanel();
         }
 
-        private void FileBrowser_AdjacentPanelRequested(object sender, EventArgs e)
+        private void PanelHost_AdjacentPanelRequested(object sender, EventArgs e)
         {
-            if (sender is FileBrowser browser)
+            if (sender is BrowserPanelHost browser)
             {
-                lastFileBrowser = browser;
+                activePanelHost = browser;
             }
 
             ActivateAdjacentPanel();
         }
 
-        private void FileBrowser_CompoundPayloadExportRequested(object sender, EventArgs e)
+        private void PanelHost_CompoundPayloadExportRequested(object sender, EventArgs e)
         {
-            if (!(sender is FileBrowser source))
+            if (!(sender is BrowserPanelHost source))
                 return;
-            lastFileBrowser = source;
-            commandService.ExportCompoundPayloadSelection(source, GetPassiveBrowser(source), CopyComplete, this);
+            activePanelHost = source;
+            commandService.ExportCompoundPayloadSelection(source, GetPassiveHost(source), CopyComplete, this);
         }
 
     /*
@@ -701,9 +708,9 @@ namespace DotNetCommander
      */
     private void Button_View(object sender, EventArgs e)
     {
-        if (lastFileBrowser?.IsChatMode == true)
+        if (activePanelHost?.ActiveBrowser is ChatBrowser)
         {
-            FileBrowser_ChatConversationActivated(lastFileBrowser, EventArgs.Empty);
+            PanelHost_ChatConversationActivated(activePanelHost, EventArgs.Empty);
             return;
         }
         Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
@@ -717,19 +724,19 @@ namespace DotNetCommander
         }
         else if (modifiers == Keys.None)
         {
-            commandService.ViewSelection(lastFileBrowser, this);
+            commandService.ViewSelection(activePanelHost?.ActiveBrowser, this);
         }
     }
 
     private void Button_RawView(object sender, EventArgs e)
     {
-        commandService.ViewSelectionRaw(lastFileBrowser ?? fileBrowserLeft, this);
+        commandService.ViewSelectionRaw((activePanelHost ?? leftPanelHost).ActiveBrowser, this);
     }
 
     private void Button_Compare(object sender, EventArgs e)
     {
-        FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-        commandService.CompareSelections(source, GetPassiveBrowser(source), this);
+        BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+        commandService.CompareSelections(source, GetPassiveHost(source), this);
     }
 
     private void Button_Edit(object sender, EventArgs e)
@@ -745,16 +752,16 @@ namespace DotNetCommander
         }
         else if (modifiers == Keys.None)
         {
-            commandService.EditSelection(lastFileBrowser, this);
+            commandService.EditSelection(activePanelHost, this);
         }
     }
     private void Button_Copy(object sender, EventArgs e)
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
             Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
             if (modifiers == Keys.Alt)
             {
-                commandService.CreateArchive(source, GetPassiveBrowser(source), this);
+                commandService.CreateArchive(source, GetPassiveHost(source), this);
                 return;
             }
 
@@ -766,30 +773,30 @@ namespace DotNetCommander
 
             if (modifiers == Keys.None)
             {
-                commandService.CopySelection(source, GetPassiveBrowser(source), CopyComplete, this);
+                commandService.CopySelection(source, GetPassiveHost(source), CopyComplete, this);
             }
         }
 
         private void Button_CreateArchive(object sender, EventArgs e)
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-            commandService.CreateArchive(source, GetPassiveBrowser(source), this);
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+            commandService.CreateArchive(source, GetPassiveHost(source), this);
         }
 
         private void Button_ExtractArchive(object sender, EventArgs e)
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-            commandService.ExtractArchive(source, GetPassiveBrowser(source), this);
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+            commandService.ExtractArchive(source, GetPassiveHost(source), this);
         }
 
         private void Button_Move(object sender, EventArgs e)
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
             Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
-            if (source?.IsChatMode == true)
+            if (source.ActiveBrowser is ChatBrowser chat)
             {
-                if (modifiers == Keys.Shift) source.RenameChatSelection();
-                else if (modifiers == Keys.None) source.MoveChatSelection();
+                if (modifiers == Keys.Shift) chat.RenameSelection();
+                else if (modifiers == Keys.None) chat.MoveSelection();
                 return;
             }
             if (modifiers == Keys.Shift)
@@ -800,7 +807,7 @@ namespace DotNetCommander
 
             if (modifiers == Keys.None)
             {
-                commandService.MoveSelection(source, GetPassiveBrowser(source), CopyComplete, this);
+                commandService.MoveSelection(source, GetPassiveHost(source), CopyComplete, this);
             }
         }
 
@@ -809,8 +816,8 @@ namespace DotNetCommander
             Keys modifiers = GetRelevantModifiers(Control.ModifierKeys);
             if (modifiers == Keys.None)
             {
-                FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-                if (source?.IsChatMode == true) source.CreateChatFolder();
+                BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+                if (source.ActiveBrowser is ChatBrowser chat) chat.CreateFolder();
                 else commandService.CreateFolder(source, this);
             }
             else if (modifiers == Keys.Alt)
@@ -821,9 +828,9 @@ namespace DotNetCommander
 
         private async void OpenSearch(object sender, EventArgs e)
         {
-            FileBrowser target = lastFileBrowser ?? fileBrowserLeft;
-            string initialDirectory = !string.IsNullOrWhiteSpace(target?.CurrentPath)
-                ? target.CurrentPath
+            BrowserPanelHost target = activePanelHost ?? leftPanelHost;
+            string initialDirectory = !string.IsNullOrWhiteSpace(target?.PhysicalPath)
+                ? target.PhysicalPath
                 : Environment.CurrentDirectory;
             using var dialog = new FormSearch(initialDirectory);
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Query == null)
@@ -837,51 +844,55 @@ namespace DotNetCommander
 
         private void OpenAiOrganizer(object sender, EventArgs e)
         {
-            FileBrowser target = lastFileBrowser ?? fileBrowserLeft;
-            if (target == null || target.IsVirtualMode || string.IsNullOrWhiteSpace(target.CurrentPath) || !Directory.Exists(target.CurrentPath))
+            BrowserPanelHost target = activePanelHost ?? leftPanelHost;
+            if (target == null || target.IsVirtualMode || string.IsNullOrWhiteSpace(target.PhysicalPath) || !Directory.Exists(target.PhysicalPath))
             {
                 MessageBox.Show(this, Language.getString("aiOrganizerPhysicalFolderRequired"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            using var dialog = new FormAiOrganizer(target.CurrentPath);
+            using var dialog = new FormAiOrganizer(target.PhysicalPath);
             dialog.ShowDialog(this);
             if (dialog.AppliedChanges)
             {
-                fileBrowserLeft?.RefreshCurrentDirectory();
-                fileBrowserRight?.RefreshCurrentDirectory();
+                leftPanelHost?.ActiveBrowser.RefreshPanel();
+                rightPanelHost?.ActiveBrowser.RefreshPanel();
             }
         }
 
         private void OpenAiChats(object sender, EventArgs e)
         {
-            FileBrowser target = lastFileBrowser ?? fileBrowserLeft;
-            lastFileBrowser = target;
+            BrowserPanelHost target = activePanelHost ?? leftPanelHost;
+            target.ActivatePanel();
             target.EnterChats();
-            fileBrowser_PathChange(target, target.DisplayLocation);
         }
 
-        private void FileBrowser_ChatConversationActivated(object sender, EventArgs e)
+        private void PanelHost_ChatConversationActivated(object sender, EventArgs e)
         {
-            if (sender is not FileBrowser source || string.IsNullOrWhiteSpace(source.SelectedChatConversationPath))
+            if (sender is not BrowserPanelHost source || source.ActiveBrowser is not ChatBrowser chat ||
+                string.IsNullOrWhiteSpace(chat.SelectedConversationPath))
                 return;
 
+            OpenChat(source, chat, chat.SelectedConversationPath);
+        }
+
+        private void OpenChat(BrowserPanelHost source, ChatBrowser browser, string conversationPath)
+        {
             try
             {
-                string conversationPath = source.SelectedChatConversationPath;
-                FileBrowser adjacent = GetPassiveBrowser(source);
-                var chat = new FormAiChat(source.ChatStore, conversationPath, () =>
-                    adjacent != null && !adjacent.IsVirtualMode && Directory.Exists(adjacent.CurrentPath)
-                        ? adjacent.CurrentPath : null);
+                BrowserPanelHost adjacent = GetPassiveHost(source);
+                var chat = new FormAiChat(browser.Store, conversationPath, () =>
+                    adjacent != null && !adjacent.IsVirtualMode && Directory.Exists(adjacent.PhysicalPath)
+                        ? adjacent.PhysicalPath : null, browser.CurrentFolder);
                 chat.ConversationChanged += (_, __) =>
                 {
-                    if (!source.IsDisposed) source.RefreshChats();
+                    if (!source.IsDisposed && source.ActiveBrowser is ChatBrowser current) current.RefreshPanel();
                 };
                 chat.Show(this);
             }
             catch (Exception ex)
             {
-                LogService.LogException("AppForm.FileBrowser_ChatConversationActivated", ex);
+                LogService.LogException("AppForm.PanelHost_ChatConversationActivated", ex);
                 MessageBox.Show(this, string.Format(Language.getString("aiChatsOpenErrorFormat"), ex.Message),
                     Language.getString("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -913,9 +924,9 @@ namespace DotNetCommander
 
         private string GetActivePhysicalDirectory()
         {
-            FileBrowser target = lastFileBrowser ?? fileBrowserLeft;
-            if (target != null && !target.IsVirtualMode && !string.IsNullOrWhiteSpace(target.CurrentPath) && Directory.Exists(target.CurrentPath))
-                return target.CurrentPath;
+            BrowserPanelHost target = activePanelHost ?? leftPanelHost;
+            if (target != null && !target.IsVirtualMode && !string.IsNullOrWhiteSpace(target.PhysicalPath) && Directory.Exists(target.PhysicalPath))
+                return target.PhysicalPath;
             MessageBox.Show(this, Language.getString("aiOrganizerPhysicalFolderRequired"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return null;
         }
@@ -924,14 +935,20 @@ namespace DotNetCommander
         {
             if (GetRelevantModifiers(Control.ModifierKeys) == Keys.None)
             {
-                commandService.DeleteSelection(lastFileBrowser, () => lastFileBrowser?.Refrech(), this);
+                BrowserPanelHost source = activePanelHost;
+                BrowserPanelBase browser = source?.ActiveBrowser;
+                commandService.DeleteSelection(source, () =>
+                {
+                    if (browser is { IsDisposed: false })
+                        browser.RefreshPanel();
+                }, this);
             }
         }
 
         private void RefreshActiveBrowser()
         {
-            FileBrowser source = lastFileBrowser ?? fileBrowserLeft;
-            source?.RefreshCurrentDirectory();
+            BrowserPanelHost source = activePanelHost ?? leftPanelHost;
+            source?.ActiveBrowser.RefreshPanel();
         }
 
         private void UpdateCommandButtonLabels(Keys modifiers)
@@ -940,7 +957,7 @@ namespace DotNetCommander
 
             if (functionModifierLabel != null)
                 functionModifierLabel.Text = GetModifierLabelText(relevantModifiers);
-            if (lastFileBrowser?.IsChatMode == true)
+            if (activePanelHost?.ActiveBrowser is ChatBrowser)
             {
                 SetFunctionButtonText(quickViewButton, relevantModifiers == Keys.None ? "F2 " + Language.getString("quickView") : string.Empty);
                 SetFunctionButtonText(viewButton, relevantModifiers == Keys.None ? "F3 " + Language.getString("ChatOpen") : string.Empty);
@@ -1065,6 +1082,7 @@ namespace DotNetCommander
         {
             quickViewButton.Checked = !quickViewButton.Checked;
             quickViewEnabled = quickViewButton.Checked;
+            quickViewGeneration++;
             ApplyQuickViewState();
             ApplyLocalization();
             UpdateStatusHint();
@@ -1074,6 +1092,7 @@ namespace DotNetCommander
         {
             quickViewButton.Checked = !quickViewButton.Checked;
             quickViewEnabled = quickViewButton.Checked;
+            quickViewGeneration++;
             ApplyQuickViewState();
             UpdateStatusHint();
         }
@@ -1083,7 +1102,7 @@ namespace DotNetCommander
             if (quickViewEnabled)
             {
                 EnableQuickView();
-                UpdateQuickView();
+                RequestQuickViewUpdate();
             }
             else
             {
@@ -1104,18 +1123,18 @@ namespace DotNetCommander
 
         private void QuickViewControl_GedcomPersonActivated(object sender, GedcomPersonActivatedEventArgs e)
         {
-            FileBrowser sourceBrowser = lastFileBrowser ?? fileBrowserLeft;
-            if (sourceBrowser?.IsGedcomMode == true)
+            BrowserPanelHost sourceBrowser = activePanelHost ?? leftPanelHost;
+            if (sourceBrowser.ActiveBrowser is GedcomBrowser gedcom)
             {
-                sourceBrowser.SelectGedcomPerson(e.PersonId);
+                gedcom.SelectPerson(e.PersonId);
             }
         }
 
         private void DisableQuickView()
         {
             RemoveQuickViewControl();
-            EnsureBrowserInPanel(fileBrowserLeft, splitContainer1.Panel1);
-            EnsureBrowserInPanel(fileBrowserRight, splitContainer1.Panel2);
+            EnsureBrowserInPanel(leftPanelHost, splitContainer1.Panel1);
+            EnsureBrowserInPanel(rightPanelHost, splitContainer1.Panel2);
         }
 
         private void ConfigureQuickViewHost()
@@ -1123,24 +1142,17 @@ namespace DotNetCommander
             if (quickViewControl == null)
                 return;
 
-            bool sourceIsLeft = lastFileBrowser == null || lastFileBrowser == fileBrowserLeft;
+            bool sourceIsLeft = activePanelHost == null || activePanelHost == leftPanelHost;
 
-            RemoveQuickViewControl();
-            EnsureBrowserInPanel(fileBrowserLeft, splitContainer1.Panel1);
-            EnsureBrowserInPanel(fileBrowserRight, splitContainer1.Panel2);
+            SplitterPanel active = sourceIsLeft ? splitContainer1.Panel1 : splitContainer1.Panel2;
+            SplitterPanel passive = sourceIsLeft ? splitContainer1.Panel2 : splitContainer1.Panel1;
+            EnsureBrowserInPanel(sourceIsLeft ? leftPanelHost : rightPanelHost, active);
+            if (quickViewControl.Parent == passive)
+                return;
 
-            if (sourceIsLeft)
-            {
-                splitContainer1.Panel2.Controls.Remove(fileBrowserRight);
-                quickViewControl.Dock = DockStyle.Fill;
-                splitContainer1.Panel2.Controls.Add(quickViewControl);
-            }
-            else
-            {
-                splitContainer1.Panel1.Controls.Remove(fileBrowserLeft);
-                quickViewControl.Dock = DockStyle.Fill;
-                splitContainer1.Panel1.Controls.Add(quickViewControl);
-            }
+            passive.Controls.Remove(sourceIsLeft ? rightPanelHost : leftPanelHost);
+            quickViewControl.Dock = DockStyle.Fill;
+            passive.Controls.Add(quickViewControl);
         }
 
         private void EnsureBrowserInPanel(Control browser, SplitterPanel panel)
@@ -1168,32 +1180,47 @@ namespace DotNetCommander
             }
         }
 
+        private void RequestQuickViewUpdate()
+        {
+            if (quickViewUpdateQueued || !IsHandleCreated || IsDisposed || Disposing)
+                return;
+
+            // A browser switch can notify both location and selection in the same UI turn.
+            quickViewGeneration++;
+            quickViewUpdateQueued = true;
+            BeginInvoke(() =>
+            {
+                quickViewUpdateQueued = false;
+                if (!IsDisposed && !Disposing)
+                    UpdateQuickView();
+            });
+        }
+
         private async void UpdateQuickView()
         {
             if (!quickViewEnabled || quickViewControl == null)
                 return;
 
             int generation = ++quickViewGeneration;
-            FileBrowser sourceBrowser = lastFileBrowser ?? fileBrowserLeft;
-            if (sourceBrowser?.IsChatMode == true)
+            BrowserPanelBase sourceBrowser = (activePanelHost ?? leftPanelHost).ActiveBrowser;
+            if (sourceBrowser is ChatBrowser chat)
             {
-                quickViewControl.DisplayChatPreview(sourceBrowser.SelectedChatPreviewText);
+                quickViewControl.DisplayChatPreview(chat.SelectedPreviewText);
                 return;
             }
             string compoundStreamPath = null;
-            if (sourceBrowser?.IsGedcomMode == true)
+            if (sourceBrowser is GedcomBrowser gedcom)
             {
-                quickViewControl.DisplayGedcomPerson(sourceBrowser.SelectedGedcomPerson);
+                quickViewControl.DisplayGedcomPerson(gedcom.SelectedPerson);
                 return;
             }
 
-            string[] selectedCompoundStreams = sourceBrowser?.IsCompoundMode == true
-                ? sourceBrowser.SelectedCompoundStreamPaths
-                : Array.Empty<string>();
+            var compound = sourceBrowser as CompoundBrowser;
+            string[] selectedCompoundStreams = compound?.SelectedStreamPaths ?? Array.Empty<string>();
             if (selectedCompoundStreams.Length == 1 &&
                 string.Equals(selectedCompoundStreams[0], "WordDocument", StringComparison.OrdinalIgnoreCase))
             {
-                quickViewControl.DisplayWordBinaryDocument(sourceBrowser.OpenVirtualSourcePath);
+                quickViewControl.DisplayWordBinaryDocument(compound.CompoundPath);
                 return;
             }
             if (selectedCompoundStreams.Length == 1)
@@ -1202,13 +1229,13 @@ namespace DotNetCommander
             string fileToPreview;
             try
             {
-                fileToPreview = sourceBrowser?.IsArchiveMode == true
-                    ? await sourceBrowser.MaterializeSelectedArchiveFileAsync()
-                    : sourceBrowser?.IsCompoundMode == true
-                        ? await sourceBrowser.MaterializeSelectedCompoundStreamAsync()
-                        : sourceBrowser?.selectedFiles != null && sourceBrowser.selectedFiles.Length > 0
-                            ? sourceBrowser.selectedFiles[0]
-                            : null;
+                fileToPreview = sourceBrowser switch
+                {
+                    ArchiveBrowser archive => await archive.MaterializeSelectedFileAsync(),
+                    CompoundBrowser document => await document.MaterializeSelectedStreamAsync(),
+                    FileBrowser or SearchBrowser => sourceBrowser.SelectedItems.FirstOrDefault()?.NativePath,
+                    _ => null
+                };
             }
             catch (Exception ex)
             {
@@ -1216,7 +1243,7 @@ namespace DotNetCommander
                 fileToPreview = null;
             }
 
-            if (generation != quickViewGeneration || !quickViewEnabled)
+            if (generation != quickViewGeneration || !quickViewEnabled || IsDisposed)
             {
                 return;
             }
@@ -1227,33 +1254,35 @@ namespace DotNetCommander
                 quickViewControl.DisplayCompoundStream(fileToPreview, compoundStreamPath);
         }
 
-        private void FileBrowser_SelectionChanged(object sender, EventArgs e)
+        private void PanelHost_SelectionChanged(object sender, EventArgs e)
         {
-            if (sender is FileBrowser browser && browser == lastFileBrowser && quickViewEnabled)
-            {
-                UpdateQuickView();
-            }
+            if (Disposing || IsDisposed || !ReferenceEquals(sender, activePanelHost ?? leftPanelHost))
+                return;
 
-            UpdateStatusHint();
-        }
-
-        private void fileBrowser_Enter(object sender, EventArgs e)
-        {
-            lastFileBrowser = sender as FileBrowser;
-            fileBrowser_PathChange(lastFileBrowser, lastFileBrowser.DisplayLocation);
             if (quickViewEnabled)
             {
-                ConfigureQuickViewHost();
-                UpdateQuickView();
+                RequestQuickViewUpdate();
             }
 
             UpdateStatusHint();
         }
 
-        private void fileBrowser_PathChange(Object sender, String newPath)
+        private void PanelHost_Enter(object sender, EventArgs e)
         {
-            FileBrowser browser = sender as FileBrowser;
-            if (browser == null)
+            if (!Disposing && sender is BrowserPanelHost host)
+            {
+                activePanelHost = host;
+                PanelHost_PathChange(host, host.DisplayLocation);
+            }
+        }
+
+        private void PanelHost_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
+            => PanelHost_PathChange(sender, e.Location);
+
+        private void PanelHost_PathChange(object sender, string newPath)
+        {
+            BrowserPanelHost browser = sender as BrowserPanelHost;
+            if (browser == null || Disposing || IsDisposed)
             {
                 return;
             }
@@ -1263,17 +1292,20 @@ namespace DotNetCommander
                 RememberDrivePath(browser, newPath);
             }
 
+            if (browser != (activePanelHost ?? leftPanelHost))
+                return;
+
             int found = 0;
             foreach (ToolStripButton item in toolStripDrivers.Items)
             {
                 if (string.Equals(item.Tag as string, AiChatsDeviceTag, StringComparison.Ordinal))
                 {
-                    item.Checked = browser.IsChatMode;
+                    item.Checked = browser.ActiveBrowser is ChatBrowser;
                     continue;
                 }
                 if (item.Tag is ArchiveDeviceTag archiveDevice)
                 {
-                    item.Checked = browser.IsArchiveMode && archiveDevice.Browser == browser;
+                    item.Checked = browser.ActiveBrowser is ArchiveBrowser && archiveDevice.Browser == browser;
                     continue;
                 }
 
@@ -1318,10 +1350,10 @@ namespace DotNetCommander
                 Text = ".NetCommander";
             }
 
-            if (quickViewEnabled && sender == lastFileBrowser)
+            if (quickViewEnabled)
             {
                 ConfigureQuickViewHost();
-                UpdateQuickView();
+                RequestQuickViewUpdate();
             }
 
             UpdateStatusHint();
@@ -1329,9 +1361,9 @@ namespace DotNetCommander
             UpdateCommandButtonLabels(GetRelevantModifiers(Control.ModifierKeys));
         }
 
-        private void FileBrowser_ArchiveDeviceChanged(object sender, ArchiveDeviceChangedEventArgs e)
+        private void PanelHost_ArchiveDeviceChanged(object sender, ArchiveDeviceChangedEventArgs e)
         {
-            if (!(sender is FileBrowser browser))
+            if (!(sender is BrowserPanelHost browser))
             {
                 return;
             }
@@ -1365,7 +1397,6 @@ namespace DotNetCommander
             button.ToolTipText = e.ArchivePath;
             button.Tag = new ArchiveDeviceTag(browser, e.ArchivePath);
             ApplyArchiveDeviceIcon(button, e.ArchivePath);
-            fileBrowser_PathChange(browser, browser.DisplayLocation);
         }
 
         private void ApplyArchiveDeviceIcon(ToolStripButton button, string archivePath)
@@ -1398,19 +1429,19 @@ namespace DotNetCommander
       CloseChildWindows();
       SaveCurrentColumnWidths();
       SaveWindowBounds();
-      Properties.Settings.Default.LeftBrowserLastPath = fileBrowserLeft.CurrentPath;
-      Properties.Settings.Default.RightBrowserLastPath = fileBrowserRight.CurrentPath;
-      Properties.Settings.Default.LeftBrowserRecentLocations = fileBrowserLeft.SaveRecentLocations();
-      Properties.Settings.Default.RightBrowserRecentLocations = fileBrowserRight.SaveRecentLocations();
-      Properties.Settings.Default.LeftBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[fileBrowserLeft]);
-      Properties.Settings.Default.RightBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[fileBrowserRight]);
+      Properties.Settings.Default.LeftBrowserLastPath = leftPanelHost.PhysicalPath;
+      Properties.Settings.Default.RightBrowserLastPath = rightPanelHost.PhysicalPath;
+      Properties.Settings.Default.LeftBrowserRecentLocations = leftPanelHost.SaveRecentLocations();
+      Properties.Settings.Default.RightBrowserRecentLocations = rightPanelHost.SaveRecentLocations();
+      Properties.Settings.Default.LeftBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[leftPanelHost]);
+      Properties.Settings.Default.RightBrowserDrivePaths = SerializeDrivePaths(browserDrivePaths[rightPanelHost]);
       Properties.Settings.Default.Save();
     }
 
         private void CopyComplete(int result)
         {
-            fileBrowserRight.Refrech();
-            fileBrowserLeft.Refrech();
+            rightPanelHost.ActiveBrowser.RefreshPanel();
+            leftPanelHost.ActiveBrowser.RefreshPanel();
             UpdateStatusHint();
             UpdateCommandLinePrompt();
         }
@@ -1428,8 +1459,8 @@ namespace DotNetCommander
 
         private string GetCommandWorkingDirectory()
         {
-            FileBrowser activeBrowser = lastFileBrowser ?? fileBrowserLeft;
-            string currentPath = activeBrowser?.CurrentPath;
+            BrowserPanelHost activeBrowser = activePanelHost ?? leftPanelHost;
+            string currentPath = activeBrowser?.PhysicalPath;
             return !string.IsNullOrWhiteSpace(currentPath) && Directory.Exists(currentPath)
                 ? currentPath
                 : Application.StartupPath;
@@ -1464,7 +1495,7 @@ namespace DotNetCommander
             if (e.KeyCode == Keys.Escape)
             {
                 toolStripTextBoxCommand.Clear();
-                (lastFileBrowser ?? fileBrowserLeft)?.Select();
+                (activePanelHost ?? leftPanelHost).ActivatePanel();
                 e.Handled = true;
                 e.SuppressKeyPress = true;
             }
@@ -1503,7 +1534,7 @@ namespace DotNetCommander
 
         private void InsertCurrentItemNameIntoCommandLine()
         {
-            string itemName = (lastFileBrowser ?? fileBrowserLeft)?.GetCurrentItemName();
+            string itemName = (activePanelHost ?? leftPanelHost)?.ActiveBrowser.CurrentItemName;
             if (string.IsNullOrWhiteSpace(itemName))
             {
                 return;
@@ -1564,10 +1595,10 @@ namespace DotNetCommander
             ApplyUiSettings();
         }
 
-        private FileBrowser.BrowserColumnWidths GetPreferredColumnWidths()
+        private BrowserColumnWidths GetPreferredColumnWidths()
         {
-            FileBrowser sourceBrowser = lastFileBrowser ?? fileBrowserLeft;
-            return sourceBrowser?.GetColumnWidths() ?? new FileBrowser.BrowserColumnWidths(
+            BrowserPanelHost sourceBrowser = activePanelHost ?? leftPanelHost;
+            return sourceBrowser?.FileSystem.GetColumnWidths() ?? new BrowserColumnWidths(
                 Properties.Settings.Default.FileBrowserNameColumnWidth,
                 Properties.Settings.Default.FileBrowserTypeColumnWidth,
                 Properties.Settings.Default.FileBrowserSizeColumnWidth,
@@ -1576,7 +1607,7 @@ namespace DotNetCommander
 
         private void SaveCurrentColumnWidths()
         {
-            FileBrowser.BrowserColumnWidths widths = GetPreferredColumnWidths();
+            BrowserColumnWidths widths = GetPreferredColumnWidths();
             Properties.Settings.Default.FileBrowserNameColumnWidth = widths.NameWidth;
             Properties.Settings.Default.FileBrowserTypeColumnWidth = widths.TypeWidth;
             Properties.Settings.Default.FileBrowserSizeColumnWidth = widths.SizeWidth;
@@ -1610,7 +1641,7 @@ namespace DotNetCommander
             }
         }
 
-        private string GetDriveNavigationPath(FileBrowser browser, string driveRoot)
+        private string GetDriveNavigationPath(BrowserPanelHost browser, string driveRoot)
         {
             if (string.IsNullOrWhiteSpace(driveRoot))
             {
@@ -1629,7 +1660,7 @@ namespace DotNetCommander
             return driveRoot;
         }
 
-        private void RememberDrivePath(FileBrowser browser, string path)
+        private void RememberDrivePath(BrowserPanelHost browser, string path)
         {
             if (browser == null || string.IsNullOrWhiteSpace(path))
             {
@@ -1653,8 +1684,8 @@ namespace DotNetCommander
 
         private void RestoreRememberedDrivePaths()
         {
-            browserDrivePaths[fileBrowserLeft] = DeserializeDrivePaths(Properties.Settings.Default.LeftBrowserDrivePaths);
-            browserDrivePaths[fileBrowserRight] = DeserializeDrivePaths(Properties.Settings.Default.RightBrowserDrivePaths);
+            browserDrivePaths[leftPanelHost] = DeserializeDrivePaths(Properties.Settings.Default.LeftBrowserDrivePaths);
+            browserDrivePaths[rightPanelHost] = DeserializeDrivePaths(Properties.Settings.Default.RightBrowserDrivePaths);
         }
 
         private static string SerializeDrivePaths(Dictionary<string, string> drivePaths)
@@ -1876,15 +1907,15 @@ namespace DotNetCommander
 
         private void ApplyUiSettings()
         {
-            fileBrowserLeft.ApplyUserSettings();
-            fileBrowserRight.ApplyUserSettings();
+            leftPanelHost.ApplyUserSettings();
+            rightPanelHost.ApplyUserSettings();
             statusStripMain.Visible = Properties.Settings.Default.ShowStatusHints;
             UpdateStatusHint();
 
             if (quickViewEnabled)
             {
                 quickViewControl?.ApplyUserSettings();
-                UpdateQuickView();
+                RequestQuickViewUpdate();
             }
         }
 
@@ -1914,11 +1945,11 @@ namespace DotNetCommander
 
         private string BuildStatusHintText(Keys modifiers)
         {
-            FileBrowser activeBrowser = lastFileBrowser ?? fileBrowserLeft;
-            string activeSide = activeBrowser == fileBrowserRight
+            BrowserPanelHost activeBrowser = activePanelHost ?? leftPanelHost;
+            string activeSide = activeBrowser == rightPanelHost
                 ? Language.getString("statusSideRight")
                 : Language.getString("statusSideLeft");
-            FileBrowser.BrowserStatusInfo info = activeBrowser?.GetStatusInfo();
+            BrowserStatusInfo info = activeBrowser?.ActiveBrowser.GetStatusInfo();
             if (info == null)
             {
                 return string.Format(Language.getString("statusHintNoSelectionFormat"), activeSide);
@@ -1941,7 +1972,7 @@ namespace DotNetCommander
             return string.Join("   |   ", parts);
         }
 
-        private static string BuildCurrentItemStatusText(FileBrowser.BrowserStatusInfo info)
+        private static string BuildCurrentItemStatusText(BrowserStatusInfo info)
         {
             if (info == null || string.IsNullOrWhiteSpace(info.CurrentItemName) || info.CurrentItemName == "..")
             {
@@ -2011,19 +2042,19 @@ namespace DotNetCommander
             helpForm.ShowDialog(this);
         }
 
-        private FileBrowser GetPassiveBrowser(FileBrowser activeBrowser)
+        private BrowserPanelHost GetPassiveHost(BrowserPanelHost activeBrowser)
         {
-            return activeBrowser == fileBrowserRight ? fileBrowserLeft : fileBrowserRight;
+            return activeBrowser == rightPanelHost ? leftPanelHost : rightPanelHost;
         }
 
-        private void FileBrowser_FeedToPanelRequested(object sender, SearchFeedEventArgs e)
+        private void PanelHost_FeedToPanelRequested(object sender, SearchFeedEventArgs e)
         {
-            if (sender is not FileBrowser source)
+            if (sender is not BrowserPanelHost source)
             {
                 return;
             }
 
-            FileBrowser target = GetPassiveBrowser(source);
+            BrowserPanelHost target = GetPassiveHost(source);
             if (target == null || ReferenceEquals(target, source))
             {
                 return;
@@ -2052,13 +2083,13 @@ namespace DotNetCommander
 
         private sealed class ArchiveDeviceTag
         {
-            public ArchiveDeviceTag(FileBrowser browser, string archivePath)
+            public ArchiveDeviceTag(BrowserPanelHost browser, string archivePath)
             {
                 Browser = browser;
                 ArchivePath = archivePath;
             }
 
-            public FileBrowser Browser { get; }
+            public BrowserPanelHost Browser { get; }
             public string ArchivePath { get; }
         }
 

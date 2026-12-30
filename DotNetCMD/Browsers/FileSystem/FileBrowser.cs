@@ -6,7 +6,6 @@ using System.Drawing;
 using System.Data;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Windows.Forms;
 using System.IO;
 using System.IO.Enumeration;
@@ -32,123 +31,27 @@ namespace DotNetCommander
     private readonly Timer directoryRefreshTimer;
     private readonly DirectoryRefreshCoalescer directoryRefreshCoalescer;
     private FileSystemWatcher directoryWatcher;
-    private readonly ArchiveBrowser archiveBrowser;
-    private bool archiveMode;
-    private string archiveReturnFileName;
-    private readonly GedcomBrowser gedcomBrowser;
-    private bool gedcomMode;
-    private string gedcomReturnFileName;
-    private readonly DataSetBrowser dataSetBrowser;
-    private bool dataSetMode;
-    private string dataSetReturnFileName;
-    private readonly SearchBrowser searchBrowser;
-    private bool searchMode;
-    private readonly CompoundBrowser compoundBrowser;
-    private bool compoundMode;
-    private string compoundReturnFileName;
-    private readonly ChatBrowser chatBrowser;
-    private bool chatMode;
-    private readonly List<BrowserHistoryEntry> navigationHistory = new List<BrowserHistoryEntry>();
-    private readonly List<BrowserHistoryEntry> recentLocations = new List<BrowserHistoryEntry>();
-    private int navigationHistoryIndex = -1;
-    private bool navigatingHistory;
-    private bool suppressArchiveHistory;
+    private bool isCurrentView = true;
     private bool suppressSelectionChanged;
     private List<ListViewItem> selectionBeforeMouseDown = new List<ListViewItem>();
     private ListViewItem focusedItemBeforeMouseDown;
     private bool dragInProgress;
 
-    public delegate void PathChangeHandler(Object sender, String newPath);
-    public event PathChangeHandler PathChange;
-    public event EventHandler AdjacentPanelRequested;
-    internal event EventHandler CompoundPayloadExportRequested;
-    internal event EventHandler<ArchiveDeviceChangedEventArgs> ArchiveDeviceChanged;
-    internal event EventHandler<SearchFeedEventArgs> FeedToPanelRequested;
-    internal event EventHandler ChatConversationActivated;
+    internal event EventHandler NavigateBackRequested;
+    internal event EventHandler HistoryRequested;
+    internal event EventHandler<BrowserLocationChangedEventArgs> DirectoryNavigationStarting;
+    internal Func<string, bool, Task<bool>> OpenItemRequested { get; set; }
 
-    public String CurrentPath;
-    internal bool IsPhysicalFileListFocused => !IsVirtualMode && browserView.Focused;
+    public string CurrentPath { get; private set; }
+    internal bool IsPhysicalFileListFocused => browserView.Focused;
+    internal System.Windows.Forms.View ItemView => browserView.View;
+    internal ImageList SmallFileImages => fileImages;
+    internal ImageList LargeFileImages => fileImagesLarge;
 
     FormCopy CopyWindow = null;
 
     public FileBrowser() {
       InitializeComponent();
-
-      archiveBrowser = new ArchiveBrowser
-      {
-        Dock = DockStyle.Fill,
-        Visible = false
-      };
-      archiveBrowser.SelectionChanged += ArchiveBrowser_SelectionChanged;
-      archiveBrowser.BrowserLocationChanged += ArchiveBrowser_LocationChanged;
-      archiveBrowser.LeaveArchiveRequested += (_, __) => ExitArchive(true);
-      archiveBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
-      archiveBrowser.SetImageLists(fileImages, fileImagesLarge);
-      Controls.Add(archiveBrowser);
-
-      gedcomBrowser = new GedcomBrowser
-      {
-        Dock = DockStyle.Fill,
-        Visible = false
-      };
-      gedcomBrowser.SelectionChanged += GedcomBrowser_SelectionChanged;
-      gedcomBrowser.BrowserLocationChanged += GedcomBrowser_LocationChanged;
-      gedcomBrowser.LeaveGedcomRequested += (_, __) => ExitGedcom(true);
-      gedcomBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
-      Controls.Add(gedcomBrowser);
-
-      dataSetBrowser = new DataSetBrowser
-      {
-        Dock = DockStyle.Fill,
-        Visible = false
-      };
-      dataSetBrowser.SelectionChanged += DataSetBrowser_SelectionChanged;
-      dataSetBrowser.BrowserLocationChanged += DataSetBrowser_LocationChanged;
-      dataSetBrowser.LeaveDataSetRequested += (_, __) => ExitDataSet(true);
-      dataSetBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
-      Controls.Add(dataSetBrowser);
-
-      searchBrowser = new SearchBrowser
-      {
-        Dock = DockStyle.Fill,
-        Visible = false
-      };
-      searchBrowser.SelectionChanged += SearchBrowser_SelectionChanged;
-      searchBrowser.BrowserLocationChanged += SearchBrowser_LocationChanged;
-      searchBrowser.LeaveRequested += (_, __) => ExitSearch();
-      searchBrowser.ResultActivated += SearchBrowser_ResultActivated;
-      searchBrowser.GoToLocationRequested += SearchBrowser_GoToLocationRequested;
-      searchBrowser.FeedToPanelRequested += SearchBrowser_FeedToPanelRequested;
-      searchBrowser.SetImageLists(fileImages, fileImagesLarge);
-      Controls.Add(searchBrowser);
-
-      compoundBrowser = new CompoundBrowser
-      {
-        Dock = DockStyle.Fill,
-        Visible = false
-      };
-      compoundBrowser.SelectionChanged += CompoundBrowser_SelectionChanged;
-      compoundBrowser.BrowserLocationChanged += CompoundBrowser_LocationChanged;
-      compoundBrowser.EmbeddedPayloadExportRequested += (_, __) => CompoundPayloadExportRequested?.Invoke(this, EventArgs.Empty);
-      compoundBrowser.LeaveCompoundRequested += (_, __) => ExitCompound(true);
-      compoundBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
-      Controls.Add(compoundBrowser);
-
-      chatBrowser = new ChatBrowser();
-      chatBrowser.Dock = DockStyle.Fill;
-      chatBrowser.Visible = false;
-      chatBrowser.SelectionChanged += (_, __) => RaiseSelectionChanged();
-      chatBrowser.BrowserLocationChanged += (_, __) =>
-      {
-        if (!chatMode) return;
-        RecordHistory(new BrowserHistoryEntry { IsChats = true, Location = "ai-chats:", InternalPath = chatBrowser.CurrentFolder });
-        PathChange?.Invoke(this, chatBrowser.DisplayLocation);
-        RaiseLocationChanged(chatBrowser.DisplayLocation);
-      };
-      chatBrowser.ConversationActivated += (_, __) => ChatConversationActivated?.Invoke(this, EventArgs.Empty);
-      chatBrowser.NavigateBackRequested += (_, __) => _ = NavigateBackAsync();
-      chatBrowser.LeaveChatsRequested += (_, __) => ExitChats();
-      Controls.Add(chatBrowser);
 
       directoryRefreshTimer = new Timer();
       directoryRefreshTimer.Interval = 150;
@@ -219,8 +122,8 @@ namespace DotNetCommander
 
       // Addressbar
       addressBarCurrentPath.ButtonClick += new EventHandler(addressBar_ButtonClick);
-      addressBarCurrentPath.BackClick += async (_, __) => await NavigateBackAsync();
-      addressBarCurrentPath.HistoryClick += ShowNavigationHistory;
+      addressBarCurrentPath.BackClick += (_, __) => NavigateBackRequested?.Invoke(this, EventArgs.Empty);
+      addressBarCurrentPath.HistoryClick += (sender, e) => HistoryRequested?.Invoke(sender, e);
       addressBarCurrentPath.FavoritesClick += (_, __) => ShowFavorites();
       addressBarCurrentPath.ParentClick += (_, __) => NavigateParent();
       addressBarCurrentPath.RefreshClick += (_, __) => RefreshCurrentDirectory();
@@ -234,189 +137,22 @@ namespace DotNetCommander
       ApplyUserSettings();
     }
 
-    public bool IsArchiveMode => archiveMode;
-    public bool IsGedcomMode => gedcomMode;
-    public bool IsDataSetMode => dataSetMode;
-    public bool IsSearchMode => searchMode;
-    public bool IsCompoundMode => compoundMode;
-    public bool IsChatMode => chatMode;
-    internal ChatStore ChatStore => chatBrowser.Store;
-    internal string SelectedChatConversationPath => chatMode ? chatBrowser.SelectedConversationPath : null;
-    internal string SelectedChatPreviewText => chatMode ? chatBrowser.SelectedPreviewText : null;
-    public bool IsVirtualMode => archiveMode || gedcomMode || dataSetMode || searchMode || compoundMode || chatMode;
-    internal GedcomPersonEntry SelectedGedcomPerson => gedcomMode ? gedcomBrowser.SelectedPerson : null;
-    internal bool TryGetSelectedGedcomRecordText(out string text, out string title, out string tag)
-    {
-      if (gedcomMode)
-      {
-        return gedcomBrowser.TryGetSelectedRecordText(out text, out title, out tag);
-      }
+    public override void FocusItems() => browserView.Focus();
+    public override string DisplayLocation => CurrentPath;
+    public override IReadOnlyList<BrowserItemInfo> Items => browserView.Items.Cast<ListViewItem>()
+      .Where(item => !IsParentNavigationItem(item))
+      .Select(CreateBrowserItemInfo)
+      .ToArray();
+    public override IReadOnlyList<BrowserItemInfo> SelectedItems => browserView.SelectedItems.Cast<ListViewItem>()
+      .Where(item => !IsParentNavigationItem(item))
+      .Select(CreateBrowserItemInfo)
+      .ToArray();
+    public override BrowserPanelCapabilities Capabilities => BrowserPanelCapabilities.FullFileSystem;
 
-      text = null;
-      title = null;
-      tag = null;
-      return false;
-    }
-    internal IReadOnlyList<GedcomRecordText> GetSelectedGedcomRecordTexts()
-    {
-      return gedcomMode ? gedcomBrowser.GetSelectedRecordTexts() : Array.Empty<GedcomRecordText>();
-    }
-    internal bool SelectGedcomPerson(string personId)
-    {
-      return gedcomMode && gedcomBrowser.SelectPerson(personId);
-    }
-    public string OpenArchivePath => archiveMode ? archiveBrowser.ArchivePath : null;
-    public string OpenArchiveInternalPath => archiveMode ? archiveBrowser.InternalPath : null;
-    public string OpenVirtualSourcePath => gedcomMode
-      ? gedcomBrowser.GedcomPath
-      : dataSetMode
-        ? dataSetBrowser.DataSetPath
-        : archiveMode
-          ? archiveBrowser.ArchivePath
-          : compoundMode
-            ? compoundBrowser.CompoundPath
-            : null;
-    public string[] SelectedArchiveEntryNames => archiveMode ? archiveBrowser.SelectedEntryNames : Array.Empty<string>();
-    public string[] SelectedCompoundStreamPaths => compoundMode ? compoundBrowser.SelectedStreamPaths : Array.Empty<string>();
-
-    public void ActivatePanel()
-    {
-      Select();
-      if (archiveMode)
-      {
-        archiveBrowser.FocusItems();
-      }
-      else if (gedcomMode)
-      {
-        gedcomBrowser.FocusItems();
-      }
-      else if (dataSetMode)
-      {
-        dataSetBrowser.FocusItems();
-      }
-      else if (searchMode)
-      {
-        searchBrowser.FocusItems();
-      }
-      else if (compoundMode)
-      {
-        compoundBrowser.FocusItems();
-      }
-      else if (chatMode)
-      {
-        chatBrowser.FocusItems();
-      }
-      else
-      {
-        browserView.Focus();
-      }
-    }
-
-    protected override bool ProcessDialogKey(Keys keyData)
-    {
-      if (keyData == Keys.Tab || keyData == (Keys.Shift | Keys.Tab))
-      {
-        AdjacentPanelRequested?.Invoke(this, EventArgs.Empty);
-        return true;
-      }
-
-      return base.ProcessDialogKey(keyData);
-    }
-    public override string DisplayLocation => archiveMode
-      ? archiveBrowser.DisplayLocation
-      : gedcomMode ? gedcomBrowser.DisplayLocation
-      : dataSetMode ? dataSetBrowser.DisplayLocation
-      : searchMode ? searchBrowser.DisplayLocation
-      : compoundMode ? compoundBrowser.DisplayLocation
-      : chatMode ? chatBrowser.DisplayLocation : CurrentPath;
-    public override IReadOnlyList<BrowserItemInfo> Items => archiveMode
-      ? archiveBrowser.Items
-      : gedcomMode ? gedcomBrowser.Items
-      : dataSetMode ? dataSetBrowser.Items
-      : searchMode ? searchBrowser.Items
-      : compoundMode ? compoundBrowser.Items
-      : chatMode ? chatBrowser.Items : browserView.Items.Cast<ListViewItem>()
-        .Where(item => !IsParentNavigationItem(item))
-        .Select(CreateBrowserItemInfo)
-        .ToArray();
-    public override IReadOnlyList<BrowserItemInfo> SelectedItems => archiveMode
-      ? archiveBrowser.SelectedItems
-      : gedcomMode ? gedcomBrowser.SelectedItems
-      : dataSetMode ? dataSetBrowser.SelectedItems
-      : searchMode ? searchBrowser.SelectedItems
-      : compoundMode ? compoundBrowser.SelectedItems
-      : chatMode ? chatBrowser.SelectedItems : browserView.SelectedItems.Cast<ListViewItem>()
-        .Where(item => !IsParentNavigationItem(item))
-        .Select(CreateBrowserItemInfo)
-        .ToArray();
-    public override BrowserPanelCapabilities Capabilities => archiveMode
-      ? BrowserPanelCapabilities.ReadOnlyVirtual
-      : gedcomMode ? gedcomBrowser.Capabilities
-      : dataSetMode ? dataSetBrowser.Capabilities
-      : searchMode ? searchBrowser.Capabilities
-      : compoundMode ? compoundBrowser.Capabilities
-      : chatMode ? chatBrowser.Capabilities : BrowserPanelCapabilities.FullFileSystem;
-
-    public override bool Navigate(string location)
-    {
-      if (archiveMode)
-      {
-        return archiveBrowser.Navigate(location);
-      }
-      if (gedcomMode)
-      {
-        return gedcomBrowser.Navigate(location);
-      }
-      if (dataSetMode)
-      {
-        return dataSetBrowser.Navigate(location);
-      }
-      if (searchMode)
-      {
-        return searchBrowser.Navigate(location);
-      }
-      if (compoundMode)
-      {
-        return compoundBrowser.Navigate(location);
-      }
-      if (chatMode)
-      {
-        return chatBrowser.Navigate(location);
-      }
-
-      return browseTo(location) != null;
-    }
+    public override bool Navigate(string location) => browseTo(location) != null;
 
     public override bool NavigateParent()
     {
-      if (archiveMode)
-      {
-        return archiveBrowser.NavigateParent();
-      }
-      if (gedcomMode)
-      {
-        return gedcomBrowser.NavigateParent();
-      }
-      if (dataSetMode)
-      {
-        return dataSetBrowser.NavigateParent();
-      }
-      if (searchMode)
-      {
-        ExitSearch();
-        return true;
-      }
-      if (compoundMode)
-      {
-        return compoundBrowser.NavigateParent();
-      }
-      if (chatMode)
-      {
-        if (chatBrowser.NavigateParent()) return true;
-        ExitChats();
-        return true;
-      }
-
       if (string.IsNullOrWhiteSpace(CurrentPath))
       {
         return false;
@@ -433,215 +169,7 @@ namespace DotNetCommander
       return true;
     }
 
-    public override async Task<bool> NavigateBackAsync()
-    {
-      if (searchMode)
-      {
-        ExitSearch(false);
-        return true;
-      }
-
-      if (navigationHistoryIndex <= 0)
-      {
-        return false;
-      }
-
-      return await NavigateHistoryAsync(navigationHistoryIndex - 1);
-    }
-
-    private void ShowNavigationHistory(object sender, EventArgs e)
-    {
-      if (sender is not Control anchor)
-        return;
-
-      var menu = new ContextMenuStrip();
-      BrowserHistoryEntry current = navigationHistoryIndex >= 0 && navigationHistoryIndex < navigationHistory.Count
-        ? navigationHistory[navigationHistoryIndex] : null;
-      foreach (BrowserHistoryEntry entry in recentLocations)
-      {
-        if (entry.IsSameLocation(current))
-          continue;
-        string label = entry.Location;
-        if (!string.IsNullOrEmpty(entry.InternalPath))
-          label += "  ›  " + entry.InternalPath;
-        var item = new ToolStripMenuItem(label.Replace("&", "&&")) { ToolTipText = label };
-        item.Click += async (_, __) => await NavigateRecentAsync(entry);
-        menu.Items.Add(item);
-      }
-
-      if (menu.Items.Count == 0)
-        menu.Items.Add(new ToolStripMenuItem(Language.getString("addressBarHistoryEmpty")) { Enabled = false });
-      // ToolStrip may still use the menu after Closed returns while processing a click.
-      menu.Closed += (_, __) => menu.BeginInvoke((Action)menu.Dispose);
-      menu.Show(anchor, new Point(0, anchor.Height));
-    }
-
-    internal void ShowFavorites()
-    {
-      FavoriteDirectories.ShowMenu(this, addressBarCurrentPath);
-    }
-
-    private async Task<bool> NavigateHistoryAsync(int targetIndex)
-    {
-      if (targetIndex < 0 || targetIndex >= navigationHistory.Count || targetIndex == navigationHistoryIndex)
-        return false;
-
-      UpdateCurrentHistorySelection();
-      int previousIndex = navigationHistoryIndex;
-      navigationHistoryIndex = targetIndex;
-      BrowserHistoryEntry target = navigationHistory[targetIndex];
-      bool navigated = await NavigateHistoryEntryAsync(target);
-      if (!navigated)
-        navigationHistoryIndex = previousIndex;
-      else
-        RememberRecent(target);
-      return navigated;
-    }
-
-    private async Task NavigateRecentAsync(BrowserHistoryEntry target)
-    {
-      UpdateCurrentHistorySelection();
-      if (!await NavigateHistoryEntryAsync(target))
-        return;
-
-      if (navigationHistoryIndex < navigationHistory.Count - 1)
-        navigationHistory.RemoveRange(navigationHistoryIndex + 1, navigationHistory.Count - navigationHistoryIndex - 1);
-      navigationHistory.Add(target.Copy());
-      navigationHistoryIndex = navigationHistory.Count - 1;
-      RememberRecent(target);
-    }
-
-    private async Task<bool> NavigateHistoryEntryAsync(BrowserHistoryEntry target)
-    {
-      navigatingHistory = true;
-      try
-      {
-        bool navigated;
-        if (target.IsChats)
-        {
-          navigated = chatMode || EnterChats();
-          if (navigated)
-          {
-            navigated = chatBrowser.Navigate(target.InternalPath ?? string.Empty);
-            chatBrowser.SelectLocation(target.SelectedLocation);
-          }
-        }
-        else if (target.IsCompound)
-        {
-          if (!compoundMode || !string.Equals(compoundBrowser.CompoundPath, target.Location, StringComparison.OrdinalIgnoreCase))
-          {
-            navigated = await EnterCompoundAsync(target.Location, true);
-          }
-          else
-          {
-            navigated = true;
-          }
-
-          if (navigated)
-          {
-            navigated = compoundBrowser.Navigate(target.InternalPath);
-            compoundBrowser.SelectLocation(target.SelectedLocation);
-          }
-        }
-        else if (target.IsDataSet)
-        {
-          if (!dataSetMode || !string.Equals(dataSetBrowser.DataSetPath, target.Location, StringComparison.OrdinalIgnoreCase))
-          {
-            navigated = await EnterDataSetAsync(target.Location, true);
-          }
-          else
-          {
-            navigated = true;
-          }
-
-          if (navigated)
-          {
-            navigated = dataSetBrowser.Navigate(target.InternalPath);
-            dataSetBrowser.SelectLocation(target.SelectedLocation);
-          }
-        }
-        else if (target.IsGedcom)
-        {
-          if (!gedcomMode || !string.Equals(gedcomBrowser.GedcomPath, target.Location, StringComparison.OrdinalIgnoreCase))
-          {
-            navigated = await EnterGedcomAsync(target.Location);
-          }
-          else
-          {
-            navigated = true;
-          }
-
-          if (navigated)
-          {
-            navigated = gedcomBrowser.Navigate(target.InternalPath);
-            if (navigated)
-            {
-              gedcomBrowser.SelectLocation(target.SelectedLocation);
-            }
-          }
-        }
-        else if (target.IsArchive)
-        {
-          if (!archiveMode || !string.Equals(archiveBrowser.ArchivePath, target.Location, StringComparison.OrdinalIgnoreCase))
-          {
-            navigated = await EnterArchiveAsync(target.Location);
-          }
-          else
-          {
-            navigated = true;
-          }
-
-          if (navigated)
-          {
-            suppressArchiveHistory = true;
-            try
-            {
-              navigated = archiveBrowser.Navigate(target.InternalPath);
-              archiveBrowser.SelectEntry(target.SelectedLocation);
-            }
-            finally
-            {
-              suppressArchiveHistory = false;
-            }
-          }
-        }
-        else
-        {
-          if (archiveMode)
-          {
-            ExitArchive(false, false);
-          }
-          if (gedcomMode)
-          {
-            ExitGedcom(false, false);
-          }
-          if (dataSetMode)
-          {
-            ExitDataSet(false, false);
-          }
-          if (compoundMode)
-          {
-            ExitCompound(false, false);
-          }
-          if (chatMode)
-          {
-            ExitChats(false);
-          }
-
-          navigated = browseTo(target.Location) != null;
-          if (navigated && !string.IsNullOrWhiteSpace(target.SelectedLocation))
-          {
-            selectFile(Path.GetFileName(target.SelectedLocation));
-          }
-        }
-
-        return navigated;
-      }
-      finally
-      {
-        navigatingHistory = false;
-      }
-    }
+    internal void ShowFavorites() => FavoriteDirectories.ShowMenu(this, addressBarCurrentPath);
 
     public override void RefreshPanel()
     {
@@ -686,12 +214,6 @@ namespace DotNetCommander
       browserView.Columns[2].Width = Math.Max(50, Properties.Settings.Default.FileBrowserTypeColumnWidth);
       browserView.Columns[3].Width = Math.Max(60, Properties.Settings.Default.FileBrowserSizeColumnWidth);
       browserView.Columns[4].Width = Math.Max(80, Properties.Settings.Default.FileBrowserDateColumnWidth);
-      archiveBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
-      gedcomBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
-      dataSetBrowser.ApplyUserSettings(browserFont);
-      searchBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
-      compoundBrowser.ApplyUserSettings(browserFont, GetColumnWidths(), browserView.View);
-      chatBrowser.ApplyUserSettings(browserFont);
 
       if (!Properties.Settings.Default.FileBrowserLoadIcons)
       {
@@ -716,7 +238,10 @@ namespace DotNetCommander
     /**
      * Browse to a path and return the full path string.
      **/
-    public String browseTo(String path) {
+    public string browseTo(string path) => BrowseDirectory(path, isNavigation: true);
+
+    private string BrowseDirectory(string path, bool isNavigation)
+    {
       DirectoryInfo curDir;
       FileInfo[] fileArray;
       DirectoryInfo[] dirArray;
@@ -730,30 +255,8 @@ namespace DotNetCommander
       if (string.IsNullOrWhiteSpace(path))
         return null;
 
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-      if (chatMode)
-      {
-        ExitChats(false);
-      }
+      if (isNavigation)
+        DirectoryNavigationStarting?.Invoke(this, new BrowserLocationChangedEventArgs(path));
 
       try
       {
@@ -860,13 +363,6 @@ namespace DotNetCommander
         CurrentPath = curDir.FullName;
         ConfigureDirectoryWatcher();
         preSelection();
-        RecordHistory(new BrowserHistoryEntry
-        {
-          Location = curDir.FullName,
-          IsArchive = false
-        });
-
-        PathChange?.Invoke(this, curDir.FullName);
         RaiseLocationChanged(curDir.FullName);
         if (metadataFailurePaths.Count > 0)
         {
@@ -1001,19 +497,13 @@ namespace DotNetCommander
         if (System.IO.Directory.Exists(newPath)) {
           browseTo(newPath);
         }
-        else if (FileTypeClassifier.IsDataSetFile(newPath))
+        else if (OpenItemRequested == null || !await OpenItemRequested(newPath, true))
         {
-          await EnterDataSetAsync(newPath);
-        }
-        else if (FileTypeClassifier.IsSupportedArchive(newPath))
-        {
-          await EnterArchiveAsync(newPath);
-        }
-        else {
           WinContextMenu.Open(newPath);
         }
       }
     }
+
 
     private void browserView_SelectedIndexChanged(object sender, EventArgs e) {
       if (suppressSelectionChanged)
@@ -1026,14 +516,11 @@ namespace DotNetCommander
         selectedItem.Focused = true;
       }
 
-      UpdateCurrentHistorySelection();
       RaiseSelectionChanged();
     }
 
     internal bool InvertPhysicalSelection()
     {
-      if (IsVirtualMode)
-        return false;
 
       browserView.BeginUpdate();
       suppressSelectionChanged = true;
@@ -1062,7 +549,7 @@ namespace DotNetCommander
 
     internal int ApplyPhysicalSelectionMask(string mask, bool selectMatches)
     {
-      if (IsVirtualMode || string.IsNullOrWhiteSpace(mask) || mask.Length > 256)
+      if (string.IsNullOrWhiteSpace(mask) || mask.Length > 256)
         return 0;
 
       if (string.Equals(mask, "*.*", StringComparison.Ordinal))
@@ -1293,8 +780,6 @@ editBox.Focus();*/
       }
       UpdateItemTextForView(view);
       QueueIconLoadingForCurrentItems();
-      archiveBrowser.ApplyUserSettings(browserView.Font, GetColumnWidths(), view);
-      gedcomBrowser.ApplyUserSettings(browserView.Font, GetColumnWidths(), view);
     }
 
     private void UpdateItemTextForView(System.Windows.Forms.View view)
@@ -1344,960 +829,37 @@ editBox.Focus();*/
       ApplySorting();
     }
 
-    public async Task<bool> EnterArchiveAsync(string archivePath)
-    {
-      if (string.IsNullOrWhiteSpace(archivePath) ||
-          (!FileTypeClassifier.IsSupportedArchive(archivePath) && !FileTypeClassifier.TryDetectArchiveFormat(archivePath, out _)))
-      {
-        return false;
-      }
-
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-
-      archiveReturnFileName = Path.GetFileName(archivePath);
-      archiveMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      archiveBrowser.Visible = true;
-      archiveBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      RaiseSelectionChanged();
-
-      bool previousSuppressArchiveHistory = suppressArchiveHistory;
-      suppressArchiveHistory = true;
-      bool opened;
-      try
-      {
-        opened = await archiveBrowser.OpenArchiveAsync(archivePath);
-      }
-      finally
-      {
-        suppressArchiveHistory = previousSuppressArchiveHistory;
-      }
-
-      if (!opened)
-      {
-        ExitArchive(true, false);
-        return false;
-      }
-
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsArchive = true,
-        Location = archiveBrowser.ArchivePath,
-        InternalPath = archiveBrowser.InternalPath
-      });
-      ArchiveDeviceChanged?.Invoke(this, new ArchiveDeviceChangedEventArgs(true, archiveBrowser.ArchivePath));
-      PathChange?.Invoke(this, DisplayLocation);
-      return true;
-    }
-
-    public async Task<bool> OpenSelectedArchiveBySignatureAsync()
-    {
-      if (archiveMode || browserView.SelectedItems.Count != 1)
-      {
-        return false;
-      }
-
-      string selectedPath = browserView.SelectedItems[0].Tag as string;
-      return File.Exists(selectedPath) && FileTypeClassifier.TryDetectArchiveFormat(selectedPath, out _)
-        ? await EnterArchiveAsync(selectedPath)
-        : false;
-    }
-
-    public async Task<bool> OpenSelectedContainerAsync(bool includeCompound = false)
-    {
-      if (IsVirtualMode || browserView.SelectedItems.Count != 1)
-      {
-        return false;
-      }
-
-      string selectedPath = browserView.SelectedItems[0].Tag as string;
-      if (!File.Exists(selectedPath))
-      {
-        return false;
-      }
-
-      if (string.Equals(Path.GetExtension(selectedPath), ".ged", StringComparison.OrdinalIgnoreCase))
-      {
-        return await EnterGedcomAsync(selectedPath);
-      }
-
-      if (FileTypeClassifier.IsDataSetFile(selectedPath))
-      {
-        return await EnterDataSetAsync(selectedPath);
-      }
-
-      if (await OpenSelectedArchiveBySignatureAsync())
-      {
-        return true;
-      }
-
-      if (includeCompound && FileTypeClassifier.IsCompoundFile(selectedPath))
-      {
-        return await EnterCompoundAsync(selectedPath);
-      }
-
-      return await EnterDataSetAsync(selectedPath, true);
-    }
-
-    public async Task<bool> EnterGedcomAsync(string gedcomPath)
-    {
-      if (string.IsNullOrWhiteSpace(gedcomPath) || !File.Exists(gedcomPath) ||
-          !string.Equals(Path.GetExtension(gedcomPath), ".ged", StringComparison.OrdinalIgnoreCase))
-      {
-        return false;
-      }
-
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-
-      gedcomReturnFileName = Path.GetFileName(gedcomPath);
-      gedcomMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      gedcomBrowser.Visible = true;
-      gedcomBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      RaiseSelectionChanged();
-
-      bool opened = await gedcomBrowser.OpenGedcomAsync(gedcomPath);
-      if (!opened)
-      {
-        ExitGedcom(true, false);
-        return false;
-      }
-
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsGedcom = true,
-        Location = gedcomBrowser.GedcomPath,
-        InternalPath = gedcomBrowser.InternalPath
-      });
-      PathChange?.Invoke(this, DisplayLocation);
-      return true;
-    }
-
-    public async Task<bool> EnterDataSetAsync(string path, bool silentProbe = false)
-    {
-      if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
-          (!silentProbe && !FileTypeClassifier.IsDataSetFile(path)))
-      {
-        return false;
-      }
-
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-
-      bool opened = await dataSetBrowser.OpenDataSetAsync(path, !silentProbe);
-      if (!opened)
-      {
-        return false;
-      }
-
-      dataSetReturnFileName = Path.GetFileName(path);
-      dataSetMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      dataSetBrowser.Visible = true;
-      dataSetBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      RaiseSelectionChanged();
-
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsDataSet = true,
-        Location = dataSetBrowser.DataSetPath,
-        InternalPath = dataSetBrowser.InternalPath
-      });
-      PathChange?.Invoke(this, DisplayLocation);
-      return true;
-    }
-
-    public async Task<string> MaterializeSelectedArchiveFileAsync()
-    {
-      return archiveMode
-        ? await archiveBrowser.MaterializeSelectedFileAsync()
-        : null;
-    }
-
-    public void ActivateArchiveDevice()
-    {
-      if (!archiveMode)
-      {
-        return;
-      }
-
-      archiveBrowser.Navigate(string.Empty);
-    }
-
-    public void ExitArchive(bool restoreSelection, bool recordHistory = true)
-    {
-      if (!archiveMode)
-      {
-        return;
-      }
-
-      string fileToSelect = archiveReturnFileName;
-      archiveMode = false;
-      archiveBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      if (restoreSelection && !string.IsNullOrWhiteSpace(fileToSelect))
-      {
-        selectFile(fileToSelect);
-      }
-
-      ArchiveDeviceChanged?.Invoke(this, new ArchiveDeviceChangedEventArgs(false, archiveBrowser.ArchivePath));
-      if (recordHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          Location = CurrentPath,
-          IsArchive = false,
-          SelectedLocation = browserView.SelectedItems.Count == 1 ? browserView.SelectedItems[0].Tag as string : null
-        });
-      }
-
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      browserView.Focus();
-    }
-
-    public void ExitGedcom(bool restoreSelection, bool recordHistory = true)
-    {
-      if (!gedcomMode)
-      {
-        return;
-      }
-
-      string fileToSelect = gedcomReturnFileName;
-      gedcomMode = false;
-      gedcomBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      if (restoreSelection && !string.IsNullOrWhiteSpace(fileToSelect))
-      {
-        selectFile(fileToSelect);
-      }
-
-      if (recordHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          Location = CurrentPath,
-          SelectedLocation = browserView.SelectedItems.Count == 1 ? browserView.SelectedItems[0].Tag as string : null
-        });
-      }
-
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      browserView.Focus();
-    }
-
-    public void ExitDataSet(bool restoreSelection, bool recordHistory = true)
-    {
-      if (!dataSetMode)
-      {
-        return;
-      }
-
-      string fileToSelect = dataSetReturnFileName;
-      dataSetMode = false;
-      dataSetBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      if (restoreSelection && !string.IsNullOrWhiteSpace(fileToSelect))
-      {
-        selectFile(fileToSelect);
-      }
-
-      if (recordHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          Location = CurrentPath,
-          SelectedLocation = browserView.SelectedItems.Count == 1 ? browserView.SelectedItems[0].Tag as string : null
-        });
-      }
-
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      browserView.Focus();
-    }
-
-    internal async Task<bool> EnterCompoundAsync(string path, bool silent = false)
-    {
-      if (!FileTypeClassifier.IsCompoundFile(path))
-      {
-        return false;
-      }
-
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-
-      bool opened = await compoundBrowser.OpenCompoundAsync(path, !silent);
-      if (!opened)
-      {
-        return false;
-      }
-
-      compoundReturnFileName = Path.GetFileName(path);
-      compoundMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      compoundBrowser.Visible = true;
-      compoundBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      RaiseSelectionChanged();
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsCompound = true,
-        Location = compoundBrowser.CompoundPath,
-        InternalPath = compoundBrowser.InternalPath
-      });
-      PathChange?.Invoke(this, DisplayLocation);
-      compoundBrowser.FocusItems();
-      return true;
-    }
-
-    public void ExitCompound(bool restoreSelection, bool recordHistory = true)
-    {
-      if (!compoundMode)
-      {
-        return;
-      }
-
-      string fileToSelect = compoundReturnFileName;
-      compoundMode = false;
-      compoundBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      if (restoreSelection && !string.IsNullOrWhiteSpace(fileToSelect))
-      {
-        selectFile(fileToSelect);
-      }
-      if (recordHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          Location = CurrentPath,
-          SelectedLocation = browserView.SelectedItems.Count == 1 ? browserView.SelectedItems[0].Tag as string : null
-        });
-      }
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      browserView.Focus();
-    }
-
-    public Task<string> MaterializeSelectedCompoundStreamAsync()
-    {
-      return compoundMode ? compoundBrowser.MaterializeSelectedStreamAsync() : Task.FromResult<string>(null);
-    }
-
-    public Task<string[]> MaterializeSelectedCompoundItemsAsync()
-    {
-      return compoundMode ? compoundBrowser.MaterializeSelectedEntriesAsync() : Task.FromResult(Array.Empty<string>());
-    }
-
-    public Task<string> MaterializeSelectedCompoundPayloadAsync()
-    {
-      return compoundMode ? compoundBrowser.MaterializeSelectedEmbeddedPayloadAsync() : Task.FromResult<string>(null);
-    }
-
-    public IDisposable RetainCompoundExportSession()
-    {
-      return compoundMode ? compoundBrowser.RetainExportSession() : null;
-    }
-
-    public void ReleaseCompoundExportFiles(IEnumerable<string> paths)
-    {
-      compoundBrowser?.ReleaseExportFiles(paths);
-    }
-
-    internal async Task EnterSearchAsync(SearchQuery query)
-    {
-      if (query == null)
-      {
-        throw new ArgumentNullException(nameof(query));
-      }
-
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-
-      searchMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      searchBrowser.Visible = true;
-      searchBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      PathChange?.Invoke(this, searchBrowser.DisplayLocation);
-      RaiseLocationChanged(searchBrowser.DisplayLocation);
-      RaiseSelectionChanged();
-      searchBrowser.FocusItems();
-      await searchBrowser.StartSearchAsync(query);
-      if (searchMode)
-      {
-        PathChange?.Invoke(this, searchBrowser.DisplayLocation);
-        RaiseLocationChanged(searchBrowser.DisplayLocation);
-        RaiseSelectionChanged();
-      }
-    }
-
-    public void ExitSearch(bool focusItems = true)
-    {
-      if (!searchMode)
-      {
-        return;
-      }
-
-      searchBrowser.CancelSearch();
-      searchMode = false;
-      searchBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      if (focusItems)
-      {
-        browserView.Focus();
-      }
-    }
-
-    internal bool EnterChats()
-    {
-      if (chatMode)
-      {
-        chatBrowser.RefreshPanel();
-        chatBrowser.FocusItems();
-        return true;
-      }
-
-      if (archiveMode) ExitArchive(false, false);
-      if (gedcomMode) ExitGedcom(false, false);
-      if (dataSetMode) ExitDataSet(false, false);
-      if (searchMode) ExitSearch(false);
-      if (compoundMode) ExitCompound(false, false);
-
-      if (!chatBrowser.Navigate(string.Empty)) return false;
-      chatMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      chatBrowser.Visible = true;
-      chatBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      RecordHistory(new BrowserHistoryEntry { IsChats = true, Location = "ai-chats:", InternalPath = chatBrowser.CurrentFolder });
-      PathChange?.Invoke(this, chatBrowser.DisplayLocation);
-      RaiseLocationChanged(chatBrowser.DisplayLocation);
-      RaiseSelectionChanged();
-      chatBrowser.FocusItems();
-      return true;
-    }
-
-    internal void ExitChats(bool recordHistory = true)
-    {
-      if (!chatMode) return;
-      chatMode = false;
-      chatBrowser.Visible = false;
-      browserView.Visible = true;
-      addressBarCurrentPath.Visible = true;
-      browserView.BringToFront();
-      addressBarCurrentPath.BringToFront();
-      ConfigureDirectoryWatcher();
-      if (recordHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry { Location = CurrentPath });
-      }
-      PathChange?.Invoke(this, CurrentPath);
-      RaiseLocationChanged(CurrentPath);
-      RaiseSelectionChanged();
-      browserView.Focus();
-    }
-
-    internal void CreateChatFolder() => chatBrowser.CreateFolder();
-    internal void CreateChatConversation() => chatBrowser.CreateConversation();
-    internal void RenameChatSelection() => chatBrowser.RenameSelection();
-    internal void MoveChatSelection() => chatBrowser.MoveSelection();
-    internal void RefreshChats() => chatBrowser.RefreshPanel();
-
-    internal void EnterResultsSnapshot(IReadOnlyList<BrowserItemInfo> items, string description)
-    {
-      if (archiveMode)
-      {
-        ExitArchive(false, false);
-      }
-      if (gedcomMode)
-      {
-        ExitGedcom(false, false);
-      }
-      if (dataSetMode)
-      {
-        ExitDataSet(false, false);
-      }
-      if (compoundMode)
-      {
-        ExitCompound(false, false);
-      }
-
-      searchMode = true;
-      selectedFiles = Array.Empty<string>();
-      browserView.Visible = false;
-      addressBarCurrentPath.Visible = false;
-      searchBrowser.Visible = true;
-      searchBrowser.BringToFront();
-      ConfigureDirectoryWatcher();
-      searchBrowser.ShowFrozenResults(items, description);
-      PathChange?.Invoke(this, searchBrowser.DisplayLocation);
-      RaiseLocationChanged(searchBrowser.DisplayLocation);
-      RaiseSelectionChanged();
-      searchBrowser.FocusItems();
-    }
-
-    private void SearchBrowser_FeedToPanelRequested(object sender, SearchFeedEventArgs e)
-    {
-      if (searchMode)
-      {
-        FeedToPanelRequested?.Invoke(this, e);
-      }
-    }
-
-    private void SearchBrowser_SelectionChanged(object sender, EventArgs e)
-    {
-      selectedFiles = searchBrowser.SelectedItems
-        .Select(item => item.NativePath)
-        .Where(path => !string.IsNullOrWhiteSpace(path))
-        .ToArray();
-      RaiseSelectionChanged();
-    }
-
-    private void SearchBrowser_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
-    {
-      if (!searchMode)
-      {
-        return;
-      }
-
-      RaiseLocationChanged(e.Location);
-      PathChange?.Invoke(this, e.Location);
-    }
-
-    private void SearchBrowser_ResultActivated(object sender, SearchResultActivatedEventArgs e)
-    {
-      if (e.IsDirectory)
-      {
-        browseTo(e.Path);
-      }
-      else if (File.Exists(e.Path))
-      {
-        WinContextMenu.Open(e.Path);
-      }
-    }
-
-    private void SearchBrowser_GoToLocationRequested(object sender, SearchResultActivatedEventArgs e)
-    {
-      if (searchMode)
-      {
-        ExitSearch(false);
-      }
-
-      if (TryBrowseToFilePath(e.Path))
-      {
-        browserView.Focus();
-      }
-      else
-      {
-        MessageBox.Show(
-          FindForm(),
-          string.Format(System.Globalization.CultureInfo.CurrentCulture, Language.getString("searchGoToLocationMissing"), e.Path),
-          Language.getString("error"),
-          MessageBoxButtons.OK,
-          MessageBoxIcon.Warning);
-      }
-    }
-
-    private void CompoundBrowser_SelectionChanged(object sender, EventArgs e)
-    {
-      selectedFiles = Array.Empty<string>();
-      UpdateCurrentHistorySelection();
-      RaiseSelectionChanged();
-    }
-
-    private void CompoundBrowser_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
-    {
-      if (!compoundMode)
-      {
-        return;
-      }
-
-      RaiseLocationChanged(e.Location);
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsCompound = true,
-        Location = compoundBrowser.CompoundPath,
-        InternalPath = compoundBrowser.InternalPath
-      });
-      PathChange?.Invoke(this, e.Location);
-    }
-
-    private void ArchiveBrowser_SelectionChanged(object sender, EventArgs e)
-    {
-      selectedFiles = Array.Empty<string>();
-      UpdateCurrentHistorySelection();
-      RaiseSelectionChanged();
-    }
-
-    private void ArchiveBrowser_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
-    {
-      RaiseLocationChanged(e.Location);
-      if (!archiveMode)
-      {
-        return;
-      }
-
-      if (!suppressArchiveHistory)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          IsArchive = true,
-          Location = archiveBrowser.ArchivePath,
-          InternalPath = archiveBrowser.InternalPath
-        });
-      }
-
-      PathChange?.Invoke(this, e.Location);
-    }
-
-    private void GedcomBrowser_SelectionChanged(object sender, EventArgs e)
-    {
-      selectedFiles = Array.Empty<string>();
-      UpdateCurrentHistorySelection();
-      RaiseSelectionChanged();
-    }
-
-    private void GedcomBrowser_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
-    {
-      RaiseLocationChanged(e.Location);
-      if (gedcomMode)
-      {
-        RecordHistory(new BrowserHistoryEntry
-        {
-          IsGedcom = true,
-          Location = gedcomBrowser.GedcomPath,
-          InternalPath = gedcomBrowser.InternalPath
-        });
-        PathChange?.Invoke(this, e.Location);
-      }
-    }
-
-    private void DataSetBrowser_SelectionChanged(object sender, EventArgs e)
-    {
-      selectedFiles = Array.Empty<string>();
-      UpdateCurrentHistorySelection();
-      RaiseSelectionChanged();
-    }
-
-    private void DataSetBrowser_LocationChanged(object sender, BrowserLocationChangedEventArgs e)
-    {
-      if (!dataSetMode)
-      {
-        return;
-      }
-
-      RaiseLocationChanged(e.Location);
-      RecordHistory(new BrowserHistoryEntry
-      {
-        IsDataSet = true,
-        Location = dataSetBrowser.DataSetPath,
-        InternalPath = dataSetBrowser.InternalPath
-      });
-      PathChange?.Invoke(this, e.Location);
-    }
-
-    private void RecordHistory(BrowserHistoryEntry entry)
-    {
-      if (navigatingHistory || entry == null || string.IsNullOrWhiteSpace(entry.Location))
-      {
-        return;
-      }
-
-      UpdateCurrentHistorySelection();
-      if (navigationHistoryIndex >= 0 && navigationHistoryIndex < navigationHistory.Count)
-      {
-        BrowserHistoryEntry current = navigationHistory[navigationHistoryIndex];
-        if (current.IsSameLocation(entry))
-        {
-          current.InternalPath = entry.InternalPath;
-          return;
-        }
-      }
-
-      if (navigationHistoryIndex < navigationHistory.Count - 1)
-      {
-        navigationHistory.RemoveRange(navigationHistoryIndex + 1, navigationHistory.Count - navigationHistoryIndex - 1);
-      }
-
-      navigationHistory.Add(entry);
-      navigationHistoryIndex = navigationHistory.Count - 1;
-      RememberRecent(entry);
-    }
-
-    private void RememberRecent(BrowserHistoryEntry entry)
-    {
-      recentLocations.RemoveAll(previous => previous.IsSameLocation(entry));
-      recentLocations.Insert(0, entry.Copy());
-      if (recentLocations.Count > 20)
-        recentLocations.RemoveAt(recentLocations.Count - 1);
-    }
-
-    internal string SaveRecentLocations()
-    {
-      UpdateCurrentHistorySelection();
-      if (navigationHistoryIndex >= 0 && navigationHistoryIndex < navigationHistory.Count)
-        RememberRecent(navigationHistory[navigationHistoryIndex]);
-      return JsonSerializer.Serialize(recentLocations);
-    }
-
-    internal void RestoreRecentLocations(string saved)
-    {
-      if (string.IsNullOrWhiteSpace(saved) || saved.Length > 262144)
-        return;
-      try
-      {
-        var entries = JsonSerializer.Deserialize<List<BrowserHistoryEntry>>(saved);
-        if (entries == null)
-          return;
-        foreach (BrowserHistoryEntry entry in entries.Take(20).Reverse())
-        {
-          if (entry != null && !string.IsNullOrWhiteSpace(entry.Location))
-            RememberRecent(entry);
-        }
-      }
-      catch (JsonException ex)
-      {
-        LogService.LogException("FileBrowser.RestoreRecentLocations", ex);
-      }
-    }
-
-    private void UpdateCurrentHistorySelection()
-    {
-      if (navigationHistoryIndex < 0 || navigationHistoryIndex >= navigationHistory.Count)
-      {
-        return;
-      }
-
-      BrowserHistoryEntry current = navigationHistory[navigationHistoryIndex];
-      if (archiveMode && current.IsArchive &&
-          string.Equals(current.Location, archiveBrowser.ArchivePath, StringComparison.OrdinalIgnoreCase) &&
-          string.Equals(current.InternalPath ?? string.Empty, archiveBrowser.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-      {
-        current.SelectedLocation = archiveBrowser.SelectedItems.Count == 1
-          ? archiveBrowser.SelectedItems[0].Location
-          : null;
-      }
-      else if (gedcomMode && current.IsGedcom &&
-               string.Equals(current.Location, gedcomBrowser.GedcomPath, StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(current.InternalPath ?? string.Empty, gedcomBrowser.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-      {
-        current.SelectedLocation = gedcomBrowser.SelectedItems.Count == 1
-          ? gedcomBrowser.SelectedItems[0].Location
-          : null;
-      }
-      else if (dataSetMode && current.IsDataSet &&
-               string.Equals(current.Location, dataSetBrowser.DataSetPath, StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(current.InternalPath ?? string.Empty, dataSetBrowser.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-      {
-        current.SelectedLocation = dataSetBrowser.SelectedLocation;
-      }
-      else if (compoundMode && current.IsCompound &&
-               string.Equals(current.Location, compoundBrowser.CompoundPath, StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(current.InternalPath ?? string.Empty, compoundBrowser.InternalPath ?? string.Empty, StringComparison.Ordinal))
-      {
-        current.SelectedLocation = compoundBrowser.SelectedLocation;
-      }
-      else if (chatMode && current.IsChats)
-      {
-        current.SelectedLocation = chatBrowser.SelectedItems.Count == 1
-          ? chatBrowser.SelectedItems[0].Location
-          : null;
-      }
-      else if (!IsVirtualMode && !current.IsArchive && !current.IsGedcom && !current.IsDataSet && !current.IsCompound && !current.IsChats &&
-               string.Equals(current.Location, CurrentPath, StringComparison.OrdinalIgnoreCase))
-      {
-        current.SelectedLocation = browserView.SelectedItems.Count == 1
-          ? browserView.SelectedItems[0].Tag as string
-          : null;
-      }
-    }
-
-    public void Refrech() {
-      if (archiveMode)
-      {
-        archiveBrowser.RefreshPanel();
-        return;
-      }
-      if (gedcomMode)
-      {
-        gedcomBrowser.RefreshPanel();
-        return;
-      }
-      if (dataSetMode)
-      {
-        dataSetBrowser.RefreshPanel();
-        return;
-      }
-      if (searchMode)
-      {
-        searchBrowser.RefreshPanel();
-        return;
-      }
-      if (compoundMode)
-      {
-        compoundBrowser.RefreshPanel();
-        return;
-      }
-      if (chatMode)
-      {
-        chatBrowser.RefreshPanel();
-        return;
-      }
-
-      browseTo(CurrentPath);
-    }
-
     public void RefreshCurrentDirectory()
     {
-      if (archiveMode)
-      {
-        archiveBrowser.RefreshPanel();
-        return;
-      }
-      if (gedcomMode)
-      {
-        gedcomBrowser.RefreshPanel();
-        return;
-      }
-      if (dataSetMode)
-      {
-        dataSetBrowser.RefreshPanel();
-        return;
-      }
-      if (searchMode)
-      {
-        searchBrowser.RefreshPanel();
-        return;
-      }
-      if (compoundMode)
-      {
-        compoundBrowser.RefreshPanel();
-        return;
-      }
-      if (chatMode)
-      {
-        chatBrowser.RefreshPanel();
-        return;
-      }
+      if (!string.IsNullOrWhiteSpace(CurrentPath))
+        BrowseDirectory(CurrentPath, isNavigation: false);
+    }
 
-      if (string.IsNullOrWhiteSpace(CurrentPath))
+    internal void RefreshAfterReactivation()
+    {
+      if (!Properties.Settings.Default.FileBrowserWatchDirectoryChanges || !Directory.Exists(CurrentPath))
         return;
 
-      Refrech();
+      var selectedPaths = browserView.SelectedItems.Cast<ListViewItem>()
+        .Select(item => item.Tag as string)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+      string focusedPath = browserView.FocusedItem?.Tag as string;
+      if (BrowseDirectory(CurrentPath, isNavigation: false) == null)
+        return;
+
+      foreach (ListViewItem item in browserView.Items)
+      {
+        string path = item.Tag as string;
+        item.Selected = selectedPaths.Contains(path);
+        if (focusedPath != null && string.Equals(path, focusedPath, StringComparison.OrdinalIgnoreCase))
+          item.Focused = true;
+      }
+    }
+
+    internal void SetCurrentView(bool value)
+    {
+      isCurrentView = value;
+      ConfigureDirectoryWatcher();
     }
 
     public BrowserColumnWidths GetColumnWidths()
@@ -2309,148 +871,8 @@ editBox.Focus();*/
         browserView.Columns[4].Width);
     }
 
-    public BrowserStatusInfo GetStatusInfo()
+    internal override BrowserStatusInfo GetStatusInfo()
     {
-      if (chatMode)
-      {
-        BrowserItemInfo[] items = chatBrowser.Items.ToArray();
-        BrowserItemInfo[] selected = chatBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo chatInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = items.Count(item => item.IsDirectory),
-          FileCount = items.Count(item => !item.IsDirectory),
-          SelectedCount = selected.Length,
-          SelectedDirectoryCount = selected.Count(item => item.IsDirectory),
-          SelectedFileCount = selected.Count(item => !item.IsDirectory)
-        };
-        if (selected.Length == 1)
-        {
-          chatInfo.CurrentItemName = selected[0].Name;
-          chatInfo.CurrentItemPath = selected[0].Location;
-          chatInfo.CurrentItemModifiedText = selected[0].Modified?.ToString("g");
-          chatInfo.CurrentItemIsDirectory = selected[0].IsDirectory;
-        }
-        return chatInfo;
-      }
-      if (compoundMode)
-      {
-        BrowserItemInfo[] items = compoundBrowser.Items.ToArray();
-        BrowserItemInfo[] selectedItems = compoundBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo compoundInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = items.Count(item => item.IsDirectory),
-          FileCount = items.Count(item => !item.IsDirectory),
-          SelectedCount = selectedItems.Length,
-          SelectedDirectoryCount = selectedItems.Count(item => item.IsDirectory),
-          SelectedFileCount = selectedItems.Count(item => !item.IsDirectory)
-        };
-        if (selectedItems.Length == 1)
-        {
-          BrowserItemInfo selected = selectedItems[0];
-          compoundInfo.CurrentItemName = selected.Name;
-          compoundInfo.CurrentItemPath = compoundBrowser.CompoundPath + " :: " + selected.Location;
-          compoundInfo.CurrentItemModifiedText = selected.Modified?.ToString("g");
-          compoundInfo.CurrentItemIsDirectory = selected.IsDirectory;
-          compoundInfo.CurrentItemSizeBytes = selected.Size;
-        }
-        return compoundInfo;
-      }
-
-      if (searchMode)
-      {
-        BrowserItemInfo[] items = searchBrowser.Items.ToArray();
-        BrowserItemInfo[] selectedItems = searchBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo searchInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = items.Count(item => item.IsDirectory),
-          FileCount = items.Count(item => !item.IsDirectory),
-          SelectedCount = selectedItems.Length,
-          SelectedDirectoryCount = selectedItems.Count(item => item.IsDirectory),
-          SelectedFileCount = selectedItems.Count(item => !item.IsDirectory)
-        };
-        if (selectedItems.Length == 1)
-        {
-          BrowserItemInfo selected = selectedItems[0];
-          searchInfo.CurrentItemName = selected.Name;
-          searchInfo.CurrentItemPath = selected.NativePath;
-          searchInfo.CurrentItemModifiedText = selected.Modified?.ToString("g");
-          searchInfo.CurrentItemIsDirectory = selected.IsDirectory;
-          searchInfo.CurrentItemSizeBytes = selected.Size;
-        }
-        return searchInfo;
-      }
-
-      if (archiveMode)
-      {
-        BrowserItemInfo[] archiveItems = archiveBrowser.Items.ToArray();
-        BrowserItemInfo[] selectedArchiveItems = archiveBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo archiveInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = archiveItems.Count(item => item.IsDirectory),
-          FileCount = archiveItems.Count(item => !item.IsDirectory),
-          SelectedCount = selectedArchiveItems.Length,
-          SelectedDirectoryCount = selectedArchiveItems.Count(item => item.IsDirectory),
-          SelectedFileCount = selectedArchiveItems.Count(item => !item.IsDirectory)
-        };
-
-        if (selectedArchiveItems.Length == 1)
-        {
-          BrowserItemInfo selected = selectedArchiveItems[0];
-          archiveInfo.CurrentItemName = selected.Name;
-          archiveInfo.CurrentItemPath = archiveBrowser.ArchivePath + " :: /" + selected.Location;
-          archiveInfo.CurrentItemModifiedText = selected.Modified?.ToString("g");
-          archiveInfo.CurrentItemIsDirectory = selected.IsDirectory;
-          archiveInfo.CurrentItemSizeBytes = selected.Size;
-        }
-
-        return archiveInfo;
-      }
-      if (gedcomMode)
-      {
-        BrowserItemInfo[] gedcomItems = gedcomBrowser.Items.ToArray();
-        BrowserItemInfo[] selectedGedcomItems = gedcomBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo gedcomInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = gedcomItems.Count(item => item.IsDirectory),
-          FileCount = gedcomItems.Count(item => !item.IsDirectory),
-          SelectedCount = selectedGedcomItems.Length,
-          SelectedDirectoryCount = selectedGedcomItems.Count(item => item.IsDirectory),
-          SelectedFileCount = selectedGedcomItems.Count(item => !item.IsDirectory)
-        };
-        if (selectedGedcomItems.Length == 1)
-        {
-          BrowserItemInfo selected = selectedGedcomItems[0];
-          gedcomInfo.CurrentItemName = selected.Name;
-          gedcomInfo.CurrentItemPath = gedcomBrowser.GedcomPath + " :: " + selected.Location;
-          gedcomInfo.CurrentItemModifiedText = selected.Modified?.ToShortDateString();
-          gedcomInfo.CurrentItemIsDirectory = selected.IsDirectory;
-        }
-        return gedcomInfo;
-      }
-      if (dataSetMode)
-      {
-        BrowserItemInfo[] dataSetItems = dataSetBrowser.Items.ToArray();
-        BrowserItemInfo[] selectedDataSetItems = dataSetBrowser.SelectedItems.ToArray();
-        BrowserStatusInfo dataSetInfo = new BrowserStatusInfo
-        {
-          DirectoryCount = dataSetItems.Count(item => item.IsDirectory),
-          FileCount = dataSetItems.Length > 0
-            ? dataSetItems.Count(item => !item.IsDirectory)
-            : dataSetBrowser.TotalItemCount,
-          SelectedCount = selectedDataSetItems.Length,
-          SelectedDirectoryCount = selectedDataSetItems.Count(item => item.IsDirectory),
-          SelectedFileCount = selectedDataSetItems.Count(item => !item.IsDirectory)
-        };
-        if (selectedDataSetItems.Length == 1)
-        {
-          BrowserItemInfo selected = selectedDataSetItems[0];
-          dataSetInfo.CurrentItemName = selected.Name;
-          dataSetInfo.CurrentItemPath = dataSetBrowser.DataSetPath + " :: " + selected.Location;
-          dataSetInfo.CurrentItemIsDirectory = selected.IsDirectory;
-        }
-        return dataSetInfo;
-      }
-
       BrowserStatusInfo info = new BrowserStatusInfo();
 
       foreach (ListViewItem item in browserView.Items)
@@ -2503,7 +925,7 @@ editBox.Focus();*/
     }
 
     private void CopyComplete(int result) {
-      Refrech();
+      RefreshCurrentDirectory();
     }
 
     private void QueueIconLoadingForCurrentItems()
@@ -2672,7 +1094,8 @@ editBox.Focus();*/
     private async void browserView_KeyDown(object sender, KeyEventArgs e) {
       if (e.Control && e.KeyCode == Keys.PageDown && browserView.SelectedItems.Count == 1)
       {
-        await OpenSelectedContainerAsync();
+        if (OpenItemRequested != null)
+          await OpenItemRequested(SelectedItems.SingleOrDefault()?.NativePath, false);
 
         e.Handled = true;
         e.SuppressKeyPress = true;
@@ -2681,7 +1104,7 @@ editBox.Focus();*/
 
       if (e.KeyCode == Keys.Back)
       {
-        await NavigateBackAsync();
+        NavigateBackRequested?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
         e.SuppressKeyPress = true;
         return;
@@ -2941,47 +1364,25 @@ editBox.Focus();*/
       }
     }
 
-    public string GetCurrentItemName()
+    public override string CurrentItemName
     {
-      if (chatMode)
+      get
       {
-        return chatBrowser.CurrentItemName;
-      }
-      if (archiveMode)
-      {
-        return archiveBrowser.CurrentItemName;
-      }
-      if (gedcomMode)
-      {
-        return gedcomBrowser.CurrentItemName;
-      }
-      if (dataSetMode)
-      {
-        return dataSetBrowser.CurrentItemName;
-      }
-      if (searchMode)
-      {
-        return searchBrowser.SelectedItems.FirstOrDefault()?.Name;
-      }
-      if (compoundMode)
-      {
-        return compoundBrowser.CurrentItemName;
-      }
+        if (browserView.SelectedItems.Count == 0)
+          return null;
 
-      if (browserView.SelectedItems.Count == 0)
-        return null;
+        ListViewItem currentItem = browserView.FocusedItem?.Selected == true
+          ? browserView.FocusedItem
+          : browserView.SelectedItems[0];
+        string itemName = currentItem.SubItems.Count > 1
+          ? currentItem.SubItems[1].Text
+          : null;
 
-      ListViewItem currentItem = browserView.FocusedItem?.Selected == true
-        ? browserView.FocusedItem
-        : browserView.SelectedItems[0];
-      string itemName = currentItem.SubItems.Count > 1
-        ? currentItem.SubItems[1].Text
-        : null;
+        if (string.IsNullOrWhiteSpace(itemName) || itemName == "..")
+          return null;
 
-      if (string.IsNullOrWhiteSpace(itemName) || itemName == "..")
-        return null;
-
-      return itemName;
+        return itemName;
+      }
     }
 
     private BrowserItemInfo CreateBrowserItemInfo(ListViewItem item)
@@ -3030,7 +1431,7 @@ editBox.Focus();*/
       browseTo(newPath);
     }
 
-    private bool TryBrowseToFilePath(string path)
+    internal bool TryBrowseToFilePath(string path)
     {
       path = NormalizeEnteredPath(path);
       if (string.IsNullOrWhiteSpace(path))
@@ -3081,8 +1482,11 @@ editBox.Focus();*/
 
     private void ConfigureDirectoryWatcher()
     {
+      if (Disposing || IsDisposed)
+        return;
+
       bool shouldWatch = Properties.Settings.Default.FileBrowserWatchDirectoryChanges
-        && !IsVirtualMode
+        && isCurrentView
         && !string.IsNullOrWhiteSpace(CurrentPath)
         && Directory.Exists(CurrentPath);
 
@@ -3153,7 +1557,7 @@ editBox.Focus();*/
 
     private void DirectoryRefreshTimer_Tick(object sender, EventArgs e)
     {
-      if (!directoryRefreshCoalescer.TryFire(Environment.TickCount64))
+      if (!isCurrentView || !directoryRefreshCoalescer.TryFire(Environment.TickCount64))
         return;
 
       if (!Properties.Settings.Default.FileBrowserWatchDirectoryChanges)
@@ -3162,7 +1566,7 @@ editBox.Focus();*/
       if (string.IsNullOrWhiteSpace(CurrentPath) || !Directory.Exists(CurrentPath))
         return;
 
-      Refrech();
+      RefreshCurrentDirectory();
     }
 
     private class ListViewItemComparer : IComparer
@@ -3273,36 +1677,6 @@ editBox.Focus();*/
       }
     }
 
-    public readonly struct BrowserColumnWidths
-    {
-      public BrowserColumnWidths(int nameWidth, int typeWidth, int sizeWidth, int dateWidth)
-      {
-        NameWidth = nameWidth;
-        TypeWidth = typeWidth;
-        SizeWidth = sizeWidth;
-        DateWidth = dateWidth;
-      }
-
-      public int NameWidth { get; }
-      public int TypeWidth { get; }
-      public int SizeWidth { get; }
-      public int DateWidth { get; }
-    }
-
-    public sealed class BrowserStatusInfo
-    {
-      public int DirectoryCount { get; set; }
-      public int FileCount { get; set; }
-      public int SelectedCount { get; set; }
-      public int SelectedDirectoryCount { get; set; }
-      public int SelectedFileCount { get; set; }
-      public string CurrentItemName { get; set; }
-      public string CurrentItemPath { get; set; }
-      public string CurrentItemModifiedText { get; set; }
-      public bool CurrentItemIsDirectory { get; set; }
-      public long? CurrentItemSizeBytes { get; set; }
-    }
-
     private sealed class IconLoadRequest
     {
       public IconLoadRequest(ListViewItem item, string iconPath, bool isDirectory)
@@ -3353,44 +1727,5 @@ editBox.Focus();*/
         public String path;        /**< Path */
         public String selectedPath;   /**< Selected Item in the Path */
     }
-
-  internal sealed class ArchiveDeviceChangedEventArgs : EventArgs
-  {
-    public ArchiveDeviceChangedEventArgs(bool isMounted, string archivePath)
-    {
-      IsMounted = isMounted;
-      ArchivePath = archivePath;
-    }
-
-    public bool IsMounted { get; }
-    public string ArchivePath { get; }
-  }
-
-  internal sealed class BrowserHistoryEntry
-  {
-    public BrowserHistoryEntry() { }
-    public bool IsArchive { get; set; }
-    public bool IsChats { get; set; }
-    public bool IsGedcom { get; set; }
-    public bool IsDataSet { get; set; }
-    public bool IsCompound { get; set; }
-    public string Location { get; set; }
-    public string InternalPath { get; set; }
-    public string SelectedLocation { get; set; }
-
-    public BrowserHistoryEntry Copy() => (BrowserHistoryEntry)MemberwiseClone();
-
-    public bool IsSameLocation(BrowserHistoryEntry other)
-    {
-      return other != null &&
-        IsArchive == other.IsArchive &&
-        IsChats == other.IsChats &&
-        IsGedcom == other.IsGedcom &&
-        IsDataSet == other.IsDataSet &&
-        IsCompound == other.IsCompound &&
-        string.Equals(Location, other.Location, StringComparison.OrdinalIgnoreCase) &&
-        (!(IsArchive || IsGedcom || IsDataSet || IsCompound || IsChats) || string.Equals(InternalPath ?? string.Empty, other.InternalPath ?? string.Empty, StringComparison.OrdinalIgnoreCase));
-    }
-  }
 
 }

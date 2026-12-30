@@ -20,6 +20,9 @@ namespace View
         private string currentFilePath;
         private Encoding currentEncoding = new UTF8Encoding(false);
         private bool previewMode;
+        private bool protectNewDocument;
+        private string savedText = string.Empty;
+        private string initialSaveDirectory;
         private static Point _savedLocation = new Point(-1, -1); // Позиция формы
         private static Size _savedSize = new Size(0, 0); // Размер формы
         
@@ -305,6 +308,31 @@ namespace View
             textBox.SelectionLength = 0;
         }
 
+        public void NewDocument(string initialDirectory)
+        {
+            initialSaveDirectory = initialDirectory;
+            currentFilePath = null;
+            currentEncoding = new UTF8Encoding(false);
+            previewMode = false;
+            protectNewDocument = true;
+            savedText = string.Empty;
+            textBox.Text = string.Empty;
+            textBox.ReadOnly = false;
+            Text = Language.getString("textUntitled") + " - Text Editor";
+            Shown += (_, __) => textBox.Focus();
+        }
+
+        private bool ConfirmNewDocumentChanges()
+        {
+            if (!protectNewDocument || textBox.Text == savedText) return true;
+            DialogResult result = MessageBox.Show(this, Language.getString("textSaveChanges"),
+                Language.getString("textUntitled"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (result == DialogResult.Cancel) return false;
+            if (result == DialogResult.No) return true;
+            SaveFile();
+            return textBox.Text == savedText;
+        }
+
         public void LoadFile(string filePath, bool preview = false)
         {
             try
@@ -383,21 +411,22 @@ namespace View
                 return;
             }
 
-            if (string.IsNullOrEmpty(currentFilePath) && !PromptForSavePath())
-            {
-                return;
-            }
-
+            string previousPath = currentFilePath;
+            if (string.IsNullOrEmpty(currentFilePath) && !PromptForSavePath()) return;
+            string targetPath = currentFilePath;
+            currentFilePath = previousPath;
             try
             {
-                TextFileEncodingService.WriteAllText(currentFilePath, textBox.Text, currentEncoding);
+                TextFileEncodingService.WriteAllText(targetPath, textBox.Text, currentEncoding);
+                currentFilePath = targetPath;
+                savedText = textBox.Text;
                 Text = Path.GetFileName(currentFilePath) + " - Text Editor";
                 NotifySaveSuccess(currentFilePath);
             }
             catch (Exception ex)
             {
                 ShowStatusMessage("Save failed");
-                MessageBox.Show($"Error saving file: {ex.Message}", "Error", 
+                MessageBox.Show($"Error saving file: {ex.Message}", "Error",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -420,6 +449,7 @@ namespace View
                 if (!previewMode)
                 {
                     currentFilePath = targetPath;
+                    savedText = textBox.Text;
                     Text = Path.GetFileName(currentFilePath) + " - Text Editor";
                 }
 
@@ -438,6 +468,8 @@ namespace View
             using SaveFileDialog saveDialog = new SaveFileDialog();
             saveDialog.Filter = "Text files (*.txt)|*.txt|Markdown files (*.md)|*.md|All files (*.*)|*.*";
             saveDialog.FilterIndex = GetTextSaveFilterIndex(currentFilePath);
+            if (string.IsNullOrWhiteSpace(currentFilePath) && Directory.Exists(initialSaveDirectory))
+                saveDialog.InitialDirectory = initialSaveDirectory;
 
             if (!string.IsNullOrWhiteSpace(currentFilePath))
             {
@@ -490,6 +522,7 @@ namespace View
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (!ConfirmNewDocumentChanges()) { e.Cancel = true; return; }
             // Сохраняем размер и позицию формы перед закрытием
             _savedSize = this.Size;
             _savedLocation = this.Location;
@@ -530,6 +563,8 @@ namespace View
                 
                 if (openDialog.ShowDialog() == DialogResult.OK)
                 {
+                    if (!ConfirmNewDocumentChanges()) return true;
+                    protectNewDocument = false;
                     LoadFile(openDialog.FileName);
                 }
                 return true;

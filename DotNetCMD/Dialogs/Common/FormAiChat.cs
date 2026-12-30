@@ -21,6 +21,7 @@ namespace DotNetCommander
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly ComboBox models;
         private readonly CheckBox ragEnabled;
+        private readonly CheckBox autoTitle;
         private readonly Label ragPath;
         private readonly Label status;
         private readonly Label offerLabel;
@@ -56,12 +57,16 @@ namespace DotNetCommander
         private bool loaded;
         private static readonly string GeometryPath = Path.Combine(System.Windows.Forms.Application.UserAppDataPath, "ai-chat-window.json");
 
-        public FormAiChat(ChatStore store, string relativeConversationPath, Func<string> adjacentPhysicalPath = null)
+        public FormAiChat(ChatStore store, string relativeConversationPath, Func<string> adjacentPhysicalPath = null, string newConversationFolder = "")
         {
             this.store = store ?? throw new ArgumentNullException(nameof(store));
             this.adjacentPhysicalPath = adjacentPhysicalPath;
-            relativePath = relativeConversationPath;
-            conversation = store.Load(relativePath);
+            conversation = string.IsNullOrEmpty(relativeConversationPath)
+                ? new ChatConversation { Title = L("chatNewTitle", "New conversation") }
+                : store.Load(relativeConversationPath);
+            relativePath = string.IsNullOrEmpty(relativeConversationPath)
+                ? Path.Combine(newConversationFolder ?? string.Empty, conversation.Id + ".md")
+                : relativeConversationPath;
             KeyPreview = true;
             StartPosition = FormStartPosition.CenterParent;
             Rectangle workingArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1060, 800);
@@ -86,6 +91,8 @@ namespace DotNetCommander
             newButton = Button(L("chatNew", "New conversation"), async () => await NewConversationAsync());
             toolbar.Controls.Add(refreshButton);
             toolbar.Controls.Add(newButton);
+            autoTitle = new CheckBox { AutoSize = true, Margin = new Padding(0, 9, 8, 0), Text = L("chatAutoTitle", "Suggest title with model") };
+            toolbar.Controls.Add(autoTitle);
             toolbar.Controls.Add(Button(L("chatCopy", "Copy last response"), CopyResponse));
             toolbar.Controls.Add(Button(L("chatSave", "Save"), () => SaveConversation()));
             saveCopyButton = Button(L("chatSaveCopy", "Save as copy"), SaveConversationCopy);
@@ -270,6 +277,8 @@ namespace DotNetCommander
             if (busy || initializing || loadingModels || !Alive || models.SelectedItem == null || string.IsNullOrWhiteSpace(prompt.Text)) return;
             string model = (string)models.SelectedItem;
             string userText = prompt.Text.Trim();
+            bool firstMessage = conversation.Revision == 0 && conversation.Messages.Count == 0;
+            if (firstMessage) conversation.Title = ChatTitle.FromText(userText, L("chatNewTitle", "New conversation"));
             conversation.Messages.Add(new ChatMessage { Role = "user", Content = userText, Timestamp = DateTimeOffset.UtcNow });
             dirty = true;
             if (!SaveConversation()) { conversation.Messages.RemoveAt(conversation.Messages.Count - 1); return; }
@@ -278,6 +287,7 @@ namespace DotNetCommander
             partialSources.Clear();
             historyTruncated = false;
             bool generationWarning = false;
+            string firstAnswer = null;
             generation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             SetBusy(true);
             RefreshTranscript();
@@ -296,6 +306,7 @@ namespace DotNetCommander
                 });
                 ChatMessage answer = await engine.StreamAsync(conversation, model, updates, generation.Token);
                 conversation.Messages.Add(answer);
+                if (firstMessage && autoTitle.Checked) firstAnswer = answer.Content;
                 partial = string.Empty;
                 dirty = true;
                 if (Alive && !historyTruncated && !generationWarning) status.Text = L("chatReady", "Ready");
@@ -315,6 +326,8 @@ namespace DotNetCommander
                 {
                     SetBusy(false);
                     RefreshTranscript();
+                    if (saved && !closeRequested && firstAnswer != null)
+                        _ = SuggestTitleAsync(conversation, relativePath, model, userText, firstAnswer);
                     prompt.Focus();
                     if (closeRequested && saved) Close();
                 }
@@ -331,7 +344,7 @@ namespace DotNetCommander
 
         private bool SaveConversation()
         {
-            if (!dirty) return true;
+            if (!dirty || (conversation.Revision == 0 && conversation.Messages.Count == 0)) return true;
             try { store.Save(relativePath, conversation); dirty = false; ConversationChanged?.Invoke(this, EventArgs.Empty); return true; }
             catch (Exception ex) { closeRequested = false; ShowError("Save", ex); return false; }
         }
@@ -364,8 +377,10 @@ namespace DotNetCommander
             if (busy || initializing || !SaveConversation()) return;
             try
             {
-                conversation = store.CreateConversation(Path.GetDirectoryName(relativePath) ?? string.Empty, L("chatNewTitle", "New conversation"));
-                relativePath = store.GetConversationPath(conversation);
+                string folder = Path.GetDirectoryName(relativePath) ?? string.Empty;
+                conversation = new ChatConversation { Title = L("chatNewTitle", "New conversation") };
+                relativePath = Path.Combine(folder, conversation.Id + ".md");
+                dirty = false;
                 partial = string.Empty;
                 prompt.Clear();
                 lastAdjacent = null;
@@ -375,6 +390,33 @@ namespace DotNetCommander
                 await InitializeAsync();
             }
             catch (Exception ex) { ShowError("New", ex); }
+        }
+
+        private async Task SuggestTitleAsync(ChatConversation original, string path, string model, string firstUser, string firstAnswer)
+        {
+            string initialTitle = original.Title;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                var isolated = new ChatConversation { RagEnabled = false };
+                string user = firstUser.Length > 4000 ? firstUser.Substring(0, 4000) : firstUser;
+                string answer = firstAnswer.Length > 4000 ? firstAnswer.Substring(0, 4000) : firstAnswer;
+                isolated.Messages.Add(new ChatMessage { Role = "user", Content = "Suggest only a short title of at most five words for this exchange, in the user's language.\nUser: " + user + "\nAssistant: " + answer });
+                ChatMessage result = await engine.StreamAsync(isolated, model, null, timeout.Token);
+                if (!Alive || !ReferenceEquals(original, conversation) || busy || dirty || original.Revision == 0 || original.Title != initialTitle) return;
+                ChatConversation disk = store.Load(path);
+                if (disk.Revision != original.Revision || disk.Title != initialTitle) return;
+                string title = ChatTitle.FromText(result.Content.Trim().Trim('"', '\''), string.Empty);
+                if (string.IsNullOrEmpty(title) || title == initialTitle) return;
+                original.Title = title;
+                try { store.Save(path, original); }
+                catch { original.Title = initialTitle; throw; }
+                RefreshTranscript();
+                ConversationChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { LogService.LogException("FormAiChat.SuggestTitle", ex); }
         }
 
         private void RefreshTranscript()

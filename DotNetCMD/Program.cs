@@ -16,6 +16,7 @@ namespace DotNetCommander
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            SettingsImportDialog.OfferOnFirstRun();
             Language.ApplyConfiguredCulture(Properties.Settings.Default.UiLanguage);
             CompoundFileCatalogService.CleanupStaleMaterializationRoots(
                 Path.Combine(Path.GetTempPath(), "DotNetCommander", "CompoundPreview"));

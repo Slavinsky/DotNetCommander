@@ -34,6 +34,8 @@ namespace DotNetCommander
 
             return string.IsNullOrEmpty(value) ? name : value;
         }
+        public static string T(string key) => Language.getString(key);
+        public static string L(string key, string fallback) { string value = Language.getString(key); return string.IsNullOrWhiteSpace(value) || value == key ? fallback : value; }
 
         private static CultureInfo ResolveCulture(string configuredLanguage)
         {

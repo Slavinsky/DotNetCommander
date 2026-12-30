@@ -101,7 +101,7 @@ namespace DotNetCommander
             AddGroup(special.DropDownItems, environment);
             menu.Items.Add(special);
             menu.Items.Add(new ToolStripSeparator());
-            var add = new ToolStripMenuItem(T("favoritesAddCurrent")) { Enabled = !browser.IsVirtualMode && Directory.Exists(browser.CurrentPath) };
+            var add = new ToolStripMenuItem(T("favoritesAddCurrent")) { Enabled = Directory.Exists(browser.CurrentPath) };
             add.Click += (_, __) => AddCurrent(browser);
             menu.Items.Add(add);
             var configure = new ToolStripMenuItem(T("favoritesConfigure")) { ShortcutKeyDisplayString = "Ctrl+Shift+D" };
@@ -140,7 +140,7 @@ namespace DotNetCommander
 
         private static void AddCurrent(FileBrowser browser)
         {
-            if (browser.IsVirtualMode || !Directory.Exists(browser.CurrentPath) || !TryLoad(browser.FindForm(), out List<Entry> entries)) return;
+            if (!Directory.Exists(browser.CurrentPath) || !TryLoad(browser.FindForm(), out List<Entry> entries)) return;
             string path = Path.GetFullPath(browser.CurrentPath).TrimEnd(Path.DirectorySeparatorChar);
             if (path.EndsWith(':')) path += Path.DirectorySeparatorChar;
             if (entries.Any(e => SamePath(e.Path, path)))

@@ -49,6 +49,28 @@ namespace DotNetCommander
             return Task.FromResult(false);
         }
         public abstract void RefreshPanel();
+        public abstract void FocusItems();
+        public virtual string CurrentItemName => SelectedItems.FirstOrDefault()?.Name;
+
+        internal virtual BrowserStatusInfo GetStatusInfo()
+        {
+            var items = Items;
+            var selected = SelectedItems;
+            var current = selected.Count == 1 ? selected[0] : null;
+            return new BrowserStatusInfo
+            {
+                DirectoryCount = items.Count(item => item.IsDirectory),
+                FileCount = items.Count(item => !item.IsDirectory),
+                SelectedCount = selected.Count,
+                SelectedDirectoryCount = selected.Count(item => item.IsDirectory),
+                SelectedFileCount = selected.Count(item => !item.IsDirectory),
+                CurrentItemName = current?.Name,
+                CurrentItemPath = current?.NativePath ?? current?.Location,
+                CurrentItemModifiedText = current?.Modified?.ToString("g"),
+                CurrentItemIsDirectory = current?.IsDirectory ?? false,
+                CurrentItemSizeBytes = current?.Size
+            };
+        }
 
         protected void RaiseSelectionChanged()
         {
@@ -71,3 +93,4 @@ namespace DotNetCommander
         public string Location { get; }
     }
 }
+

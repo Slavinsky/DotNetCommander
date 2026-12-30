@@ -120,7 +120,7 @@ namespace DotNetCommander
             resultView.LargeImageList = largeImages;
         }
 
-        public void ApplyUserSettings(Font browserFont, FileBrowser.BrowserColumnWidths widths, System.Windows.Forms.View view)
+        public void ApplyUserSettings(Font browserFont, BrowserColumnWidths widths, System.Windows.Forms.View view)
         {
             if (browserFont != null)
             {
@@ -239,7 +239,7 @@ namespace DotNetCommander
             RaiseSelectionChanged();
         }
 
-        public void FocusItems()
+        public override void FocusItems()
         {
             resultView.Focus();
         }
@@ -277,7 +277,10 @@ namespace DotNetCommander
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 CancelSearch();
+                resultView.ContextMenuStrip?.Dispose();
+            }
             base.Dispose(disposing);
         }
 

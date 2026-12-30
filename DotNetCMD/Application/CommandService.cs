@@ -12,10 +12,10 @@ namespace DotNetCommander
     {
         private const long MarkdownPreviewMaxBytes = 9 * 1024 * 1024;
 
-        public void CopySelectionToClipboard(FileBrowser source)
+        public void CopySelectionToClipboard(BrowserPanelHost source)
         {
-            string[] selectedFiles = source?.selectedFiles;
-            if (selectedFiles == null || selectedFiles.Length == 0)
+            string[] selectedFiles = GetSelectedFilePaths(source?.ActiveBrowser);
+            if (selectedFiles.Length == 0)
             {
                 return;
             }
@@ -29,7 +29,7 @@ namespace DotNetCommander
             Clipboard.SetFileDropList(paths);
         }
 
-        public void CopySelectionPathsAsText(FileBrowser source, IWin32Window owner)
+        public void CopySelectionPathsAsText(BrowserPanelHost source, IWin32Window owner)
         {
             if (source == null || source.IsVirtualMode)
                 return;
@@ -40,7 +40,7 @@ namespace DotNetCommander
                 "CommandService.CopySelectionPathsAsText");
         }
 
-        public void CopySelectionNamesAsText(FileBrowser source, IWin32Window owner)
+        public void CopySelectionNamesAsText(BrowserPanelHost source, IWin32Window owner)
         {
             if (source == null || source.IsVirtualMode)
                 return;
@@ -51,29 +51,29 @@ namespace DotNetCommander
                 "CommandService.CopySelectionNamesAsText");
         }
 
-        public void CopySelectionRelativePathsAsText(FileBrowser source, IWin32Window owner)
+        public void CopySelectionRelativePathsAsText(BrowserPanelHost source, IWin32Window owner)
         {
-            if (source == null || source.IsVirtualMode || string.IsNullOrWhiteSpace(source.CurrentPath))
+            if (source == null || source.IsVirtualMode || string.IsNullOrWhiteSpace(source.PhysicalPath))
                 return;
 
             CopySelectionText(source, owner,
                 item =>
                 {
                     string path = item.NativePath ?? item.Location;
-                    return string.IsNullOrWhiteSpace(path) ? null : Path.GetRelativePath(source.CurrentPath, path);
+                    return string.IsNullOrWhiteSpace(path) ? null : Path.GetRelativePath(source.PhysicalPath, path);
                 },
                 "copyRelativePathsClipboardFailed",
                 "CommandService.CopySelectionRelativePathsAsText");
         }
 
         private static void CopySelectionText(
-            FileBrowser source,
+            BrowserPanelHost source,
             IWin32Window owner,
             Func<BrowserItemInfo, string> getText,
             string errorResourceKey,
             string logOperation)
         {
-            string[] lines = source.SelectedItems
+            string[] lines = source.ActiveBrowser.SelectedItems
                 .Select(getText)
                 .Where(line => !string.IsNullOrWhiteSpace(line))
                 .ToArray();
@@ -96,7 +96,7 @@ namespace DotNetCommander
             }
         }
 
-        public void PasteFromClipboard(FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        public void PasteFromClipboard(BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
             if (destination?.IsVirtualMode == true)
             {
@@ -110,12 +110,12 @@ namespace DotNetCommander
             }
 
             StringCollection paths = Clipboard.GetFileDropList();
-            FormCopy copyWindow = new FormCopy(paths, destination.CurrentPath);
+            FormCopy copyWindow = new FormCopy(paths, destination.PhysicalPath);
             copyWindow.ActionComplete += result => onComplete?.Invoke(result);
             copyWindow.ShowDialog(owner);
         }
 
-        public void RenameSelection(FileBrowser source)
+        public void RenameSelection(BrowserPanelHost source)
         {
             if (source?.IsVirtualMode == true)
             {
@@ -123,15 +123,15 @@ namespace DotNetCommander
                 return;
             }
 
-            source?.RenameSelectedItem();
+            source?.FileSystem.RenameSelectedItem();
         }
 
-        public async void ViewSelection(FileBrowser source, IWin32Window owner)
+        public async void ViewSelection(BrowserPanelBase source, IWin32Window owner)
         {
             try
             {
                 string compoundStreamPath = null;
-                if (source?.TryGetSelectedGedcomRecordText(out string gedcomText, out string gedcomTitle, out _) == true)
+                if (source is GedcomBrowser gedcom && gedcom.TryGetSelectedRecordText(out string gedcomText, out string gedcomTitle, out _))
                 {
                     View.TextEdit preview = new View.TextEdit();
                     preview.LoadTextPreview(gedcomText, gedcomTitle);
@@ -139,29 +139,30 @@ namespace DotNetCommander
                     return;
                 }
 
-                if (source?.IsCompoundMode == true)
+                if (source is CompoundBrowser compound)
                 {
-                    string[] selectedStreams = source.SelectedCompoundStreamPaths;
+                    string[] selectedStreams = compound.SelectedStreamPaths;
                     if (selectedStreams.Length == 1)
                     {
                         compoundStreamPath = selectedStreams[0];
                         if (IsSelectedWordDocumentStream(selectedStreams))
                         {
-                            string wordText = await WordBinaryTextExtractor.TryExtractMainTextAsync(source.OpenVirtualSourcePath);
+                            string wordText = await WordBinaryTextExtractor.TryExtractMainTextAsync(compound.CompoundPath);
                             if (wordText != null)
                             {
-                                ShowWordTextPreview(wordText, source.OpenVirtualSourcePath, owner);
+                                ShowWordTextPreview(wordText, compound.CompoundPath, owner);
                                 return;
                             }
                         }
                     }
                 }
 
-                string filePath = source?.IsArchiveMode == true
-                    ? await source.MaterializeSelectedArchiveFileAsync()
-                    : source?.IsCompoundMode == true
-                        ? await source.MaterializeSelectedCompoundStreamAsync()
-                        : GetFirstSelectedFile(source);
+                string filePath = source switch
+                {
+                    ArchiveBrowser archive => await archive.MaterializeSelectedFileAsync(),
+                    CompoundBrowser document => await document.MaterializeSelectedStreamAsync(),
+                    _ => GetFirstSelectedFile(source)
+                };
                 if (string.IsNullOrWhiteSpace(filePath))
                 {
                     return;
@@ -258,31 +259,18 @@ namespace DotNetCommander
             ShowOwned(preview, owner);
         }
 
-        public async void ViewSelectionRaw(FileBrowser source, IWin32Window owner)
+        public async void ViewSelectionRaw(BrowserPanelBase source, IWin32Window owner)
         {
             try
             {
-                string filePath;
-                if (source?.IsArchiveMode == true)
+                string filePath = source switch
                 {
-                    filePath = await source.MaterializeSelectedArchiveFileAsync();
-                    if (string.IsNullOrWhiteSpace(filePath))
-                        filePath = source.OpenVirtualSourcePath;
-                }
-                else if (source?.IsCompoundMode == true)
-                {
-                    filePath = await source.MaterializeSelectedCompoundStreamAsync();
-                    if (string.IsNullOrWhiteSpace(filePath))
-                        filePath = source.OpenVirtualSourcePath;
-                }
-                else if (source?.IsVirtualMode == true && source.IsSearchMode != true)
-                {
-                    filePath = source.OpenVirtualSourcePath;
-                }
-                else
-                {
-                    filePath = GetFirstSelectedFile(source);
-                }
+                    ArchiveBrowser archive => await archive.MaterializeSelectedFileAsync() ?? archive.ArchivePath,
+                    CompoundBrowser compound => await compound.MaterializeSelectedStreamAsync() ?? compound.CompoundPath,
+                    GedcomBrowser gedcom => gedcom.GedcomPath,
+                    DataSetBrowser dataSet => dataSet.DataSetPath,
+                    _ => GetFirstSelectedFile(source)
+                };
 
                 if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
                     return;
@@ -295,15 +283,15 @@ namespace DotNetCommander
             }
         }
 
-        public void EditSelection(FileBrowser source, IWin32Window owner)
+        public void EditSelection(BrowserPanelHost source, IWin32Window owner)
         {
-            if (source?.IsVirtualMode == true && source.IsSearchMode != true)
+            if (source?.IsVirtualMode == true && source.ActiveBrowser is not SearchBrowser)
             {
                 ShowArchiveReadOnly(owner);
                 return;
             }
 
-            string filePath = GetFirstSelectedFile(source);
+            string filePath = GetFirstSelectedFile(source?.ActiveBrowser);
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 return;
@@ -323,24 +311,24 @@ namespace DotNetCommander
             }
         }
 
-        public void CopySelection(FileBrowser source, FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        public void CopySelection(BrowserPanelHost source, BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
-            if (source?.IsGedcomMode == true)
+            if (source?.ActiveBrowser is GedcomBrowser gedcom)
             {
-                CopyGedcomSelection(source, destination, onComplete, owner);
+                CopyGedcomSelection(gedcom, destination, onComplete, owner);
                 return;
             }
-            if (source?.IsArchiveMode == true)
+            if (source?.ActiveBrowser is ArchiveBrowser archive)
             {
-                ExtractArchiveSelection(source, destination, onComplete, owner);
+                ExtractArchiveSelection(archive, destination, onComplete, owner);
                 return;
             }
-            if (source?.IsCompoundMode == true)
+            if (source?.ActiveBrowser is CompoundBrowser compound)
             {
-                ExtractCompoundSelection(source, destination, onComplete, owner, payloadOnly: false);
+                ExtractCompoundSelection(compound, destination, onComplete, owner, payloadOnly: false);
                 return;
             }
-            if ((source?.IsVirtualMode == true && source.IsSearchMode != true) || destination?.IsVirtualMode == true)
+            if ((source?.IsVirtualMode == true && source.ActiveBrowser is not SearchBrowser) || destination?.IsVirtualMode == true)
             {
                 ShowArchiveReadOnly(owner);
                 return;
@@ -349,7 +337,7 @@ namespace DotNetCommander
             ShowCopyDialog(source, destination, FormCopy.Type.Copy, onComplete, owner);
         }
 
-        public void CopySelectionInPlace(FileBrowser source, Action<int> onComplete, IWin32Window owner)
+        public void CopySelectionInPlace(BrowserPanelHost source, Action<int> onComplete, IWin32Window owner)
         {
             if (source?.IsVirtualMode == true)
             {
@@ -365,9 +353,9 @@ namespace DotNetCommander
             ShowCopyDialog(source, source, FormCopy.Type.Copy, onComplete, owner);
         }
 
-        public void MoveSelection(FileBrowser source, FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        public void MoveSelection(BrowserPanelHost source, BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
-            if ((source?.IsVirtualMode == true && source.IsSearchMode != true) || destination?.IsVirtualMode == true)
+            if ((source?.IsVirtualMode == true && source.ActiveBrowser is not SearchBrowser) || destination?.IsVirtualMode == true)
             {
                 ShowArchiveReadOnly(owner);
                 return;
@@ -376,7 +364,7 @@ namespace DotNetCommander
             ShowCopyDialog(source, destination, FormCopy.Type.Move, onComplete, owner);
         }
 
-        public void CreateFolder(FileBrowser source, IWin32Window owner)
+        public void CreateFolder(BrowserPanelHost source, IWin32Window owner)
         {
             if (source?.IsVirtualMode == true)
             {
@@ -384,14 +372,14 @@ namespace DotNetCommander
                 return;
             }
 
-            if (source == null || string.IsNullOrWhiteSpace(source.CurrentPath))
+            if (source == null || string.IsNullOrWhiteSpace(source.PhysicalPath))
             {
                 return;
             }
 
             try
             {
-                using FormNewFolder dialog = new FormNewFolder(source.CurrentPath, Language.getString("newFolder"));
+                using FormNewFolder dialog = new FormNewFolder(source.PhysicalPath, Language.getString("newFolder"));
                 if (dialog.ShowDialog(owner) != DialogResult.OK)
                 {
                     return;
@@ -406,15 +394,15 @@ namespace DotNetCommander
                 FileSystemService.CreateDirectory(targetPath);
                 if (dialog.OpenCreatedFolder)
                 {
-                    source.browseTo(targetPath);
+                    source.BrowsePhysical(targetPath);
                     return;
                 }
 
-                source.Refrech();
+                source.ActiveBrowser.RefreshPanel();
                 string firstSegment = GetFirstRelativePathSegment(dialog.RelativePath);
                 if (!string.IsNullOrWhiteSpace(firstSegment))
                 {
-                    source.selectFile(firstSegment);
+                    source.FileSystem.selectFile(firstSegment);
                 }
             }
             catch (Exception ex)
@@ -424,52 +412,20 @@ namespace DotNetCommander
             }
         }
 
-        public void CreateNewFile(FileBrowser source, IWin32Window owner)
+        public void CreateNewFile(BrowserPanelHost source, IWin32Window owner)
         {
             if (source?.IsVirtualMode == true)
             {
                 ShowArchiveReadOnly(owner);
                 return;
             }
-
-            if (source == null || string.IsNullOrWhiteSpace(source.CurrentPath))
-            {
-                return;
-            }
-
-            try
-            {
-                using SaveFileDialog saveDialog = new SaveFileDialog();
-                saveDialog.Title = Language.getString("newFileDialogTitle");
-                saveDialog.InitialDirectory = source.CurrentPath;
-                saveDialog.FileName = Language.getString("newFileDefaultName");
-                saveDialog.Filter = "Text files (*.txt)|*.txt|Markdown files (*.md)|*.md|All files (*.*)|*.*";
-                saveDialog.FilterIndex = 1;
-                saveDialog.OverwritePrompt = false;
-                saveDialog.CheckFileExists = false;
-                saveDialog.RestoreDirectory = true;
-
-                if (saveDialog.ShowDialog(owner) != DialogResult.OK)
-                {
-                    return;
-                }
-
-                string filePath = saveDialog.FileName;
-                if (string.IsNullOrWhiteSpace(filePath))
-                {
-                    return;
-                }
-
-                CreateEmptyFileAndOpenEditor(source, owner, filePath, null);
-            }
-            catch (Exception ex)
-            {
-                LogService.LogException("CommandService.CreateNewFile", ex);
-                MessageBox.Show(owner, ex.Message, Language.getString("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            if (source == null || string.IsNullOrWhiteSpace(source.PhysicalPath)) return;
+            var editor = new View.TextEdit();
+            editor.NewDocument(source.PhysicalPath);
+            ShowOwned(editor, owner);
         }
 
-        public void CreateNewFileInline(FileBrowser source, IWin32Window owner, string suggestedFileName = null)
+        public void CreateNewFileInline(BrowserPanelHost source, IWin32Window owner, string suggestedFileName = null)
         {
             if (source?.IsVirtualMode == true)
             {
@@ -477,7 +433,7 @@ namespace DotNetCommander
                 return;
             }
 
-            if (source == null || string.IsNullOrWhiteSpace(source.CurrentPath))
+            if (source == null || string.IsNullOrWhiteSpace(source.PhysicalPath))
             {
                 return;
             }
@@ -488,7 +444,7 @@ namespace DotNetCommander
                     ? Language.getString("newFileDefaultName")
                     : suggestedFileName;
 
-                using FormNewFile dialog = new FormNewFile(source.CurrentPath, defaultFileName, CreateNewFileEditorOptions());
+                using FormNewFile dialog = new FormNewFile(source.PhysicalPath, defaultFileName, CreateNewFileEditorOptions());
                 if (dialog.ShowDialog(owner) != DialogResult.OK)
                 {
                     return;
@@ -509,16 +465,16 @@ namespace DotNetCommander
             }
         }
 
-        public void DeleteSelection(FileBrowser source, Action onSuccess, IWin32Window owner)
+        public void DeleteSelection(BrowserPanelHost source, Action onSuccess, IWin32Window owner)
         {
-            if (source?.IsVirtualMode == true && source.IsSearchMode != true)
+            if (source?.IsVirtualMode == true && source.ActiveBrowser is not SearchBrowser)
             {
                 ShowArchiveReadOnly(owner);
                 return;
             }
 
-            string[] selectedFiles = source?.selectedFiles;
-            if (selectedFiles == null || selectedFiles.Length == 0)
+            string[] selectedFiles = GetSelectedFilePaths(source?.ActiveBrowser);
+            if (selectedFiles.Length == 0)
             {
                 return;
             }
@@ -534,7 +490,7 @@ namespace DotNetCommander
             deleteWindow.ShowDialog(owner);
         }
 
-        public void CreateArchive(FileBrowser source, FileBrowser passive, IWin32Window owner)
+        public void CreateArchive(BrowserPanelHost source, BrowserPanelHost passive, IWin32Window owner)
         {
             if (source?.IsVirtualMode == true)
             {
@@ -542,16 +498,16 @@ namespace DotNetCommander
                 return;
             }
 
-            string[] selectedFiles = source?.selectedFiles;
-            if (selectedFiles == null || selectedFiles.Length == 0)
+            string[] selectedFiles = GetSelectedFilePaths(source?.ActiveBrowser);
+            if (selectedFiles.Length == 0)
             {
                 MessageBox.Show(owner, Language.getString("archiveNoItems"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            string initialDirectory = passive != null && !passive.IsVirtualMode && !string.IsNullOrWhiteSpace(passive.CurrentPath)
-                ? passive.CurrentPath
-                : source.CurrentPath;
+            string initialDirectory = passive != null && !passive.IsVirtualMode && !string.IsNullOrWhiteSpace(passive.PhysicalPath)
+                ? passive.PhysicalPath
+                : source.PhysicalPath;
 
             try
             {
@@ -576,11 +532,11 @@ namespace DotNetCommander
             }
         }
 
-        public void ExtractArchive(FileBrowser source, FileBrowser passive, IWin32Window owner)
+        public void ExtractArchive(BrowserPanelHost source, BrowserPanelHost passive, IWin32Window owner)
         {
-            string archivePath = source?.IsArchiveMode == true
-                ? source.OpenArchivePath
-                : source?.selectedFiles?
+            string archivePath = source?.ActiveBrowser is ArchiveBrowser archive
+                ? archive.ArchivePath
+                : GetSelectedFilePaths(source?.ActiveBrowser)
                     .FirstOrDefault(path => File.Exists(path) && FileTypeClassifier.IsSupportedArchive(path));
             if (string.IsNullOrWhiteSpace(archivePath))
             {
@@ -588,8 +544,8 @@ namespace DotNetCommander
                 return;
             }
 
-            string initialDirectory = passive != null && !passive.IsVirtualMode && !string.IsNullOrWhiteSpace(passive.CurrentPath)
-                ? passive.CurrentPath
+            string initialDirectory = passive != null && !passive.IsVirtualMode && !string.IsNullOrWhiteSpace(passive.PhysicalPath)
+                ? passive.PhysicalPath
                 : Path.GetDirectoryName(archivePath);
 
             try
@@ -621,7 +577,7 @@ namespace DotNetCommander
             }
         }
 
-        public void CompareSelections(FileBrowser active, FileBrowser passive, IWin32Window owner)
+        public void CompareSelections(BrowserPanelHost active, BrowserPanelHost passive, IWin32Window owner)
         {
             string leftFilePath = ResolveCompareSourcePath(active);
             if (string.IsNullOrWhiteSpace(leftFilePath))
@@ -656,16 +612,17 @@ namespace DotNetCommander
             }
         }
 
-        private void ShowCopyDialog(FileBrowser source, FileBrowser destination, FormCopy.Type operationType, Action<int> onComplete, IWin32Window owner)
+        private void ShowCopyDialog(BrowserPanelHost source, BrowserPanelHost destination, FormCopy.Type operationType, Action<int> onComplete, IWin32Window owner)
         {
-            if (source?.selectedFiles == null || source.selectedFiles.Length == 0 || destination == null)
+            string[] paths = GetSelectedFilePaths(source?.ActiveBrowser);
+            if (paths.Length == 0 || destination == null || string.IsNullOrWhiteSpace(destination.PhysicalPath))
             {
                 return;
             }
 
             try
             {
-                FormCopy copyWindow = new FormCopy(source.selectedFiles, destination.CurrentPath, operationType);
+                FormCopy copyWindow = new FormCopy(paths, destination.PhysicalPath, operationType);
                 copyWindow.ActionComplete += result => onComplete?.Invoke(result);
                 copyWindow.ShowDialog(owner);
             }
@@ -676,15 +633,15 @@ namespace DotNetCommander
             }
         }
 
-        private void CopyGedcomSelection(FileBrowser source, FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        private void CopyGedcomSelection(GedcomBrowser source, BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
-            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.CurrentPath))
+            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.PhysicalPath))
             {
                 MessageBox.Show(owner, Language.getString("gedcomCopyRequiresFilePanel"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            IReadOnlyList<GedcomRecordText> records = source.GetSelectedGedcomRecordTexts();
+            IReadOnlyList<GedcomRecordText> records = source.GetSelectedRecordTexts();
             if (records.Count == 0)
             {
                 return;
@@ -704,7 +661,7 @@ namespace DotNetCommander
                     temporaryFiles.Add(temporaryFile);
                 }
 
-                using var copyWindow = new FormCopy(temporaryFiles.ToArray(), destination.CurrentPath, FormCopy.Type.Copy);
+                using var copyWindow = new FormCopy(temporaryFiles.ToArray(), destination.PhysicalPath, FormCopy.Type.Copy);
                 copyWindow.ActionComplete += result => onComplete?.Invoke(result);
                 copyWindow.ShowDialog(owner);
             }
@@ -756,15 +713,15 @@ namespace DotNetCommander
             }
         }
 
-        private void ExtractArchiveSelection(FileBrowser source, FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        private void ExtractArchiveSelection(ArchiveBrowser source, BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
-            string[] entries = source?.SelectedArchiveEntryNames;
+            string[] entries = source?.SelectedEntryNames;
             if (entries == null || entries.Length == 0)
             {
                 return;
             }
 
-            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.CurrentPath))
+            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.PhysicalPath))
             {
                 MessageBox.Show(owner, Language.getString("archiveCopyRequiresFilePanel"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -772,31 +729,31 @@ namespace DotNetCommander
 
             using var dialog = new FormArchiveOperation(
                 ArchiveOperationMode.Extract,
-                new[] { source.OpenArchivePath },
-                destination.CurrentPath,
+                new[] { source.ArchivePath },
+                destination.PhysicalPath,
                 entries,
-                source.OpenArchiveInternalPath);
+                source.InternalPath);
             if (dialog.ShowDialog(owner) == DialogResult.OK)
             {
-                destination.Refrech();
+                destination.ActiveBrowser.RefreshPanel();
                 onComplete?.Invoke(0);
             }
         }
 
-        public void ExportCompoundPayloadSelection(FileBrowser source, FileBrowser destination, Action<int> onComplete, IWin32Window owner)
+        public void ExportCompoundPayloadSelection(BrowserPanelHost source, BrowserPanelHost destination, Action<int> onComplete, IWin32Window owner)
         {
-            if (source?.IsCompoundMode == true)
-                ExtractCompoundSelection(source, destination, onComplete, owner, payloadOnly: true);
+            if (source?.ActiveBrowser is CompoundBrowser compound)
+                ExtractCompoundSelection(compound, destination, onComplete, owner, payloadOnly: true);
         }
 
         private async void ExtractCompoundSelection(
-            FileBrowser source,
-            FileBrowser destination,
+            CompoundBrowser source,
+            BrowserPanelHost destination,
             Action<int> onComplete,
             IWin32Window owner,
             bool payloadOnly)
         {
-            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.CurrentPath))
+            if (destination == null || destination.IsVirtualMode || string.IsNullOrWhiteSpace(destination.PhysicalPath))
             {
                 MessageBox.Show(owner, Language.getString("compoundCopyRequiresFilePanel"), Language.getString("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -806,19 +763,19 @@ namespace DotNetCommander
             string[] streams = Array.Empty<string>();
             try
             {
-                exportSession = source.RetainCompoundExportSession();
+                exportSession = source.RetainExportSession();
                 if (payloadOnly)
                 {
-                    string payload = await source.MaterializeSelectedCompoundPayloadAsync();
+                    string payload = await source.MaterializeSelectedEmbeddedPayloadAsync();
                     streams = string.IsNullOrWhiteSpace(payload) ? Array.Empty<string>() : new[] { payload };
                 }
                 else
                 {
-                    streams = await source.MaterializeSelectedCompoundItemsAsync();
+                    streams = await source.MaterializeSelectedEntriesAsync();
                 }
                 if (streams.Length == 0)
                     return;
-                FormCopy copyWindow = new FormCopy(streams, destination.CurrentPath, FormCopy.Type.Copy);
+                FormCopy copyWindow = new FormCopy(streams, destination.PhysicalPath, FormCopy.Type.Copy);
                 copyWindow.ActionComplete += result => onComplete?.Invoke(result);
                 copyWindow.ShowDialog(owner);
             }
@@ -829,7 +786,7 @@ namespace DotNetCommander
             }
             finally
             {
-                source.ReleaseCompoundExportFiles(streams);
+                source.ReleaseExportFiles(streams);
                 exportSession?.Dispose();
             }
         }
@@ -846,12 +803,15 @@ namespace DotNetCommander
             ShowOwned(rawView, owner);
         }
 
-        private static string GetFirstSelectedFile(FileBrowser source)
+        private static string[] GetSelectedFilePaths(BrowserPanelBase browser)
         {
-            return source?.selectedFiles != null && source.selectedFiles.Length > 0
-                ? source.selectedFiles[0]
-                : null;
+            return browser is FileBrowser or SearchBrowser
+                ? browser.SelectedItems.Select(item => item.NativePath).Where(path => !string.IsNullOrWhiteSpace(path)).ToArray()
+                : Array.Empty<string>();
         }
+
+        private static string GetFirstSelectedFile(BrowserPanelBase browser)
+            => browser is FileBrowser or SearchBrowser ? browser.SelectedItems.FirstOrDefault()?.NativePath : null;
 
         private static string BuildDefaultArchiveName(string[] selectedFiles)
         {
@@ -870,53 +830,53 @@ namespace DotNetCommander
             return Language.getString("archiveDefaultName");
         }
 
-        private static void RefreshBrowsers(FileBrowser first, FileBrowser second)
+        private static void RefreshBrowsers(BrowserPanelHost first, BrowserPanelHost second)
         {
-            first?.Refrech();
+            first?.ActiveBrowser.RefreshPanel();
             if (second != null && !ReferenceEquals(first, second))
             {
-                second.Refrech();
+                second.ActiveBrowser.RefreshPanel();
             }
         }
 
-        private static void SelectPathInMatchingBrowser(FileBrowser browser, string path)
+        private static void SelectPathInMatchingBrowser(BrowserPanelHost browser, string path)
         {
-            if (browser == null || string.IsNullOrWhiteSpace(path))
+            if (browser == null || browser.IsVirtualMode || string.IsNullOrWhiteSpace(path))
             {
                 return;
             }
 
             string parentPath = Path.GetDirectoryName(path);
-            if (string.Equals(browser.CurrentPath?.TrimEnd('\\'), parentPath?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(browser.PhysicalPath?.TrimEnd('\\'), parentPath?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             {
-                browser.selectFile(Path.GetFileName(path));
+                browser.FileSystem.selectFile(Path.GetFileName(path));
             }
         }
 
-        private static string ResolveCompareSourcePath(FileBrowser active)
+        private static string ResolveCompareSourcePath(BrowserPanelHost active)
         {
-            return GetFirstSelectedFile(active);
+            return GetFirstSelectedFile(active?.ActiveBrowser);
         }
 
-        private static string ResolveCompareTargetPath(FileBrowser active, FileBrowser passive, string sourcePath)
+        private static string ResolveCompareTargetPath(BrowserPanelHost active, BrowserPanelHost passive, string sourcePath)
         {
-            if (passive?.IsVirtualMode == true && passive.IsSearchMode != true)
+            if (passive?.IsVirtualMode == true && passive.ActiveBrowser is not SearchBrowser)
             {
                 return null;
             }
 
-            string selectedTarget = GetFirstSelectedFile(passive);
+            string selectedTarget = GetFirstSelectedFile(passive?.ActiveBrowser);
             if (!string.IsNullOrWhiteSpace(selectedTarget))
             {
                 return selectedTarget;
             }
 
-            if (passive == null || string.IsNullOrWhiteSpace(passive.CurrentPath))
+            if (passive == null || passive.IsVirtualMode || string.IsNullOrWhiteSpace(passive.PhysicalPath))
             {
                 return null;
             }
 
-            string fileName = active?.GetCurrentItemName();
+            string fileName = active?.ActiveBrowser.CurrentItemName;
             if (string.IsNullOrWhiteSpace(fileName))
             {
                 fileName = Path.GetFileName(sourcePath);
@@ -927,11 +887,11 @@ namespace DotNetCommander
                 return null;
             }
 
-            string candidatePath = Path.Combine(passive.CurrentPath, fileName);
+            string candidatePath = Path.Combine(passive.PhysicalPath, fileName);
             return FileSystemService.FileExists(candidatePath) ? candidatePath : null;
         }
 
-        private void CreateEmptyFileAndOpenEditor(FileBrowser source, IWin32Window owner, string filePath, NewFileEditorOption fallbackOption)
+        private void CreateEmptyFileAndOpenEditor(BrowserPanelHost source, IWin32Window owner, string filePath, NewFileEditorOption fallbackOption)
         {
             if (!FileSystemService.FileExists(filePath))
             {
@@ -946,8 +906,8 @@ namespace DotNetCommander
                 }
             }
 
-            source.Refrech();
-            source.selectFile(Path.GetFileName(filePath));
+            source.ActiveBrowser.RefreshPanel();
+            source.FileSystem.selectFile(Path.GetFileName(filePath));
 
             if (!TryOpenEditor(filePath, owner, false, fallbackOption))
             {

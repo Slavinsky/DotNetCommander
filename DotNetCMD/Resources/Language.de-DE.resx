@@ -323,7 +323,7 @@
     <value>Quick View umschalten</value>
   </data>
   <data name="helpNewFileDialog" xml:space="preserve">
-    <value>Dialog zum Erstellen einer Datei</value>
+    <value>Neues Dokument</value>
   </data>
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Am selben Ort kopieren</value>
@@ -1440,6 +1440,9 @@ Esc - Editor schließen</value></data>
   <data name="chatReady" xml:space="preserve"><value>Bereit</value></data>
   <data name="chatStopped" xml:space="preserve"><value>Generierung gestoppt. Die Teilantwort wurde gespeichert.</value></data>
   <data name="chatNewTitle" xml:space="preserve"><value>Neues Gespräch</value></data>
+  <data name="textUntitled" xml:space="preserve"><value>Unbenannt</value></data>
+  <data name="textSaveChanges" xml:space="preserve"><value>Änderungen vor dem Fortfahren speichern?</value></data>
+  <data name="chatAutoTitle" xml:space="preserve"><value>Titel durch Modell vorschlagen</value></data>
   <data name="chatWindowTitle" xml:space="preserve"><value>KI-Chat</value></data>
   <data name="chatAssistant" xml:space="preserve"><value>Assistent</value></data>
   <data name="chatUser" xml:space="preserve"><value>Sie</value></data>
@@ -1570,4 +1573,14 @@ Esc - Editor schließen</value></data>
   <data name="dcLegend" xml:space="preserve"><value>≈ Metadaten/Größe; = Inhalt; ≠ verschieden; ? unbekannt; → / ← kopieren; – keine Aktion.</value></data>
   <data name="dcStatus" xml:space="preserve"><value>Status</value></data>
   <data name="dcFolderShort" xml:space="preserve"><value>Ord.</value></data>
+  <data name="settingsImportTitle" xml:space="preserve"><value>Einstellungen importieren...</value></data>
+  <data name="settingsImportDescription" xml:space="preserve"><value>Wählen Sie eine frühere Konfiguration. Die Quelldatei wird nicht geändert.</value></data>
+  <data name="settingsImportVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="settingsImportModified" xml:space="preserve"><value>Geändert</value></data>
+  <data name="settingsImportPath" xml:space="preserve"><value>Konfigurationspfad</value></data>
+  <data name="settingsImportButton" xml:space="preserve"><value>Importieren</value></data>
+  <data name="settingsImportSelect" xml:space="preserve"><value>Wählen Sie eine Konfiguration aus.</value></data>
+  <data name="settingsImportConfirm" xml:space="preserve"><value>Diese Einstellungen importieren? Vor dem Ersetzen wird eine Sicherung erstellt.</value></data>
+  <data name="settingsImportNoValues" xml:space="preserve"><value>Keine kompatiblen Einstellungen gefunden.</value></data>
+  <data name="settingsImportComplete" xml:space="preserve"><value>Importiert: {0}; übersprungen: {1}. Starten Sie die Anwendung neu, um alle Einstellungen anzuwenden.</value></data>
 </root>

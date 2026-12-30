@@ -323,7 +323,7 @@
     <value>Перемкнути Quick View</value>
   </data>
   <data name="helpNewFileDialog" xml:space="preserve">
-    <value>Діалог створення файла</value>
+    <value>Новий документ</value>
   </data>
   <data name="helpCopyInPlace" xml:space="preserve">
     <value>Копіювати в цій же панелі</value>
@@ -1439,6 +1439,9 @@ Esc - Закрити редактор</value></data>
   <data name="chatReady" xml:space="preserve"><value>Готово</value></data>
   <data name="chatStopped" xml:space="preserve"><value>Генерацію зупинено. Часткову відповідь збережено.</value></data>
   <data name="chatNewTitle" xml:space="preserve"><value>Нова розмова</value></data>
+  <data name="textUntitled" xml:space="preserve"><value>Без назви</value></data>
+  <data name="textSaveChanges" xml:space="preserve"><value>Зберегти зміни перед продовженням?</value></data>
+  <data name="chatAutoTitle" xml:space="preserve"><value>Запропонувати назву за допомогою моделі</value></data>
   <data name="chatWindowTitle" xml:space="preserve"><value>AI-чат</value></data>
   <data name="chatAssistant" xml:space="preserve"><value>Асистент</value></data>
   <data name="chatUser" xml:space="preserve"><value>Ви</value></data>
@@ -1569,4 +1572,15 @@ Esc - Закрити редактор</value></data>
   <data name="dcLegend" xml:space="preserve"><value>≈ метадані/розмір; = вміст; ≠ різні; ? невідомо; → / ← копіювання; – без дії.</value></data>
   <data name="dcStatus" xml:space="preserve"><value>Стан</value></data>
   <data name="dcFolderShort" xml:space="preserve"><value>тека</value></data>
+  <data name="settingsImportTitle" xml:space="preserve"><value>Імпорт налаштувань...</value></data>
+  <data name="settingsImportDescription" xml:space="preserve"><value>Виберіть попередній конфігураційний файл. Початковий файл не буде змінено.</value></data>
+  <data name="settingsImportVersion" xml:space="preserve"><value>Версія</value></data>
+  <data name="settingsImportModified" xml:space="preserve"><value>Змінено</value></data>
+  <data name="settingsImportPath" xml:space="preserve"><value>Шлях до конфігурації</value></data>
+  <data name="settingsImportButton" xml:space="preserve"><value>Імпортувати</value></data>
+  <data name="settingsImportSelect" xml:space="preserve"><value>Виберіть конфігурацію для імпорту.</value></data>
+  <data name="settingsImportConfirm" xml:space="preserve"><value>Імпортувати ці налаштування? Наявні налаштування буде замінено після створення резервної копії.</value></data>
+  <data name="settingsImportNoValues" xml:space="preserve"><value>Сумісних налаштувань не знайдено.</value></data>
+  <data name="settingsImportComplete" xml:space="preserve"><value>Імпортовано: {0}; пропущено: {1}. Перезапустіть програму, щоб застосувати всі налаштування.</value></data>
 </root>
+

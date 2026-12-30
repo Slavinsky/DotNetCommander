@@ -17,8 +17,8 @@ DotNetCommander лишається Windows-first застосунком на Win
 - `CommandService` є точкою виконання основних команд `view/edit/copy/move/delete/new file`.
 - `FileOperationService` планує і виконує `copy/move/delete`; форми операцій показують стан і збирають рішення користувача.
 - `FileTypeClassifier` є єдиним власником визначення archive format за розширенням і сигнатурою; `ArchiveService` лише виконує pack/unpack через `System.IO.Compression` і `System.Formats.Tar`, а UI не читає archive entries самостійно.
-- `BrowserPanelBase` задає спільний контракт location/items/selection/capabilities/navigation/refresh для фізичної та віртуальних панелей.
-- `FileBrowser` є сумісним host для наявного `AppForm`, а `ArchiveBrowser` — read-only реалізацією віртуальної панелі; така межа дозволяє додавати інші провайдери без копіювання UI-контракту.
+- `BrowserPanelBase` задає спільний контракт розташування, вибору, фокуса, навігації, оновлення й можливостей для фізичного та віртуальних подань.
+- `BrowserPanelHost` володіє браузерами та історією переходів однієї сторони. `FileBrowser` надає фізичне файлове подання, а `ArchiveBrowser` показує вміст архіву. [Спільний контракт браузерів](docs/contracts/browser-panels.md).
 - `FileSystemService` централізує доступ до файлової системи там, де вже проведено цей рефакторинг.
 - `QuickViewControl` інкапсулює preview і спирається на спільну класифікацію типів файлів.
 - `FileTypeClassifier` узгоджує визначення типів між Quick View, окремими viewer формами та порівнянням файлів.

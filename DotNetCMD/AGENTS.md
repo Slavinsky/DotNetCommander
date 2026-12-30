@@ -31,7 +31,7 @@ Namespace: `DotNetCommander`
 
 Поточна активна збірка:
 - `Commander.NET.csproj` — `net8.0-windows10.0.22621.0`
-- Версія: `1.12.0` 
+- Версія: `1.12.1` 
 
 Історична збірка:
 - `DotNetCommander.csproj` — оригінальний .NET Framework-проєкт
@@ -82,7 +82,7 @@ Namespace: `DotNetCommander`
 - `Infrastructure/Platform/Windows/WinContextMenu.cs` — shell-дії `Open`, `Open with...`, `Properties`, запуск у persistent console
 - `Infrastructure/Platform/Windows/WinCommandLine.cs` — виконання введених команд через Windows command processor у каталозі активної панелі
 - `Infrastructure/Platform/Windows/LongPathPolicy.cs` — політика extended-length (`\\?\`) префіксів для Win32/shell-викликів; застосовується на `SHGetFileInfo`, `ShellExecuteEx` і запусках процесів через failure-retry; `app.manifest` декларує `longPathAware`
-- `Infrastructure/Settings/SettingsStorage.cs` — допоміжний доступ до шляху `user.config`
+- `Infrastructure/Settings/SettingsStorage.cs`, `StableSettingsProvider.cs` — стабільний `%LOCALAPPDATA%\DotNetCommander\user.config` для `Settings.Default`; імпорт вибраного старого конфіга перевіряє типи й створює резервну копію поточного файла
 - `Infrastructure/Diagnostics/PerfTrace.cs` — вимкнена за замовчуванням допоміжна трасировка продуктивності
 - `LogService` — централізоване логування (застосовується поступово в критичних сценаріях)
 
@@ -123,7 +123,7 @@ Namespace: `DotNetCommander`
 - shell-дії для файлів: `Open`, `Open with...`, `Properties` (через `WinContextMenu`);
 - `Shift+Enter` для запуску `.bat/.cmd/.exe/.com/.ps1` у консолі, що не закривається;
 - `Ctrl+R` для ручного refresh активної панелі, плюс опційне автооновлення каталогу при зовнішніх змінах;
-- `Ctrl+N` для створення нового файла через системний `SaveFileDialog`;
+- `Ctrl+N` відкриває порожній текстовий документ у фізичній панелі або нову розмову в чатах; шлях документа запитується під час першого збереження;
 - `Shift+F4`, `Shift+F5`, `Shift+F6`, `F7` для commander-style створення файла, копії з новим іменем, перейменування та створення каталогу; після `F7` новий каталог типово відкривається, це можна змінити в `Options`;
 - жива нижня F-панель показує `Shift` / `Alt` / `Ctrl` в окремій крайній комірці, залишає непідтримувані модифіковані кнопки порожніми й відображає `Ctrl+F3` RAW/Hex;
 - меню `Help` з `About`, перевіркою оновлень за останнім GitHub-релізом і переглядом `README.md`, `CHANGE.md`, `ROADMAP.md`;
@@ -228,7 +228,7 @@ DotNetCMD/
 
 ## Збірка
 - Базова команда: `dotnet build Commander.NET.csproj`
-- Тести: `dotnet test Tests/DotNetCommander.Tests.csproj` (183 тести; `Tests\**` виключено з компіляції основного проєкту, доступ до internal-типів — через `InternalsVisibleTo`)
+- Тести: `dotnet test Tests/DotNetCommander.Tests.csproj`; `Tests\**` виключено з компіляції основного проєкту, доступ до internal-типів — через `InternalsVisibleTo`. Фактичний результат і кількість тестів визначаються поточним запуском.
 - Платформа: Windows / WinForms
 - Активна збірка працює в `AnyCPU/x64` режимі без обов'язкової `x86-only` shell-залежності
 

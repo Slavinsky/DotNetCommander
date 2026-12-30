@@ -89,7 +89,7 @@ namespace DotNetCommander
             .Select(ToBrowserItemInfo)
             .ToArray();
         public override BrowserPanelCapabilities Capabilities => BrowserPanelCapabilities.ReadOnlyVirtual;
-        public string CurrentItemName => SelectedItems.Count == 1 ? SelectedItems[0].Name : null;
+        public override string CurrentItemName => SelectedItems.Count == 1 ? SelectedItems[0].Name : null;
         public string SelectedLocation => SelectedItems.Count == 1 ? SelectedItems[0].Location : null;
         public string[] SelectedStreamPaths => compoundView.SelectedItems.Cast<ListViewItem>()
             .Select(item => item.Tag as CompoundViewItem)
@@ -103,9 +103,19 @@ namespace DotNetCommander
             .Select(item => (item.FullPath, item.Name, item.IsStorage))
             .ToArray();
 
-        public void FocusItems() => compoundView.Focus();
+        internal override BrowserStatusInfo GetStatusInfo()
+        {
+            BrowserStatusInfo info = base.GetStatusInfo();
+            if (info.SelectedCount == 1)
+            {
+                info.CurrentItemPath = CompoundPath + " :: " + SelectedItems[0].Location;
+            }
+            return info;
+        }
 
-        public void ApplyUserSettings(Font browserFont, FileBrowser.BrowserColumnWidths widths, System.Windows.Forms.View view)
+        public override void FocusItems() => compoundView.Focus();
+
+        public void ApplyUserSettings(Font browserFont, BrowserColumnWidths widths, System.Windows.Forms.View view)
         {
             compoundView.Font = browserFont;
             addressBar.ApplyDisplayFont(browserFont);
@@ -123,12 +133,13 @@ namespace DotNetCommander
             CancelCurrentOperation();
             CancelMetadataRead();
             operationCancellation = new CancellationTokenSource();
+            CancellationToken token = operationCancellation.Token;
             CompoundPath = Path.GetFullPath(path);
             SetLoading(true, Language.getString("compoundReading"));
             frmWait waitForm = null;
             try
             {
-                Task<CompoundFileCatalog> loadTask = catalogService.ReadCatalogAsync(CompoundPath, operationCancellation.Token);
+                Task<CompoundFileCatalog> loadTask = catalogService.ReadCatalogAsync(CompoundPath, token);
                 if (await Task.WhenAny(loadTask, Task.Delay(1000)) != loadTask &&
                     !IsDisposed && FindForm() is Form owner && !owner.IsDisposed)
                 {
@@ -138,6 +149,8 @@ namespace DotNetCommander
                 }
 
                 CompoundFileCatalog loaded = await loadTask;
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 catalog.Clear();
                 catalog.AddRange(loaded.Entries);
                 DocumentType = loaded.DocumentType;
@@ -151,6 +164,8 @@ namespace DotNetCommander
             }
             catch (Exception ex)
             {
+                if (IsDisposed || token.IsCancellationRequested)
+                    return false;
                 if (reportFailure)
                 {
                     LogService.LogException("CompoundBrowser.OpenCompoundAsync", ex);
@@ -173,7 +188,8 @@ namespace DotNetCommander
                     waitForm.Close();
                     waitForm.Dispose();
                 }
-                SetLoading(false, string.Empty);
+                if (!IsDisposed && !token.IsCancellationRequested)
+                    SetLoading(false, string.Empty);
             }
         }
 
@@ -403,6 +419,7 @@ namespace DotNetCommander
             {
                 CancelCurrentOperation();
                 CancelMetadataRead();
+                compoundView.ContextMenuStrip?.Dispose();
                 catalogService.Dispose();
             }
             base.Dispose(disposing);
@@ -678,7 +695,8 @@ namespace DotNetCommander
             {
                 compoundView.Items[0].Selected = true;
             }
-            compoundView.Focus();
+            if (ContainsFocus)
+                compoundView.Focus();
         }
 
         private ListViewItem CreateListViewItem(CompoundViewItem item)

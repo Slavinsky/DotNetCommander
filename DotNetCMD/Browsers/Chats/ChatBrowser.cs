@@ -96,7 +96,7 @@ namespace DotNetCommander
         public event EventHandler LeaveChatsRequested;
         public ChatStore Store { get; }
         public string CurrentFolder => currentFolder;
-        public string CurrentItemName => SelectedEntry?.Name;
+        public override string CurrentItemName => SelectedEntry?.Name;
         public string SelectedConversationPath => SelectedEntry is ChatStoreEntry entry && !entry.IsFolder
             ? entry.RelativePath : null;
         public string SelectedPreviewText => previewText;
@@ -153,7 +153,17 @@ namespace DotNetCommander
             catch (Exception ex) { ShowError(ex); }
         }
 
-        public void FocusItems() => browserView.Focus();
+        internal override BrowserStatusInfo GetStatusInfo()
+        {
+            BrowserStatusInfo info = base.GetStatusInfo();
+            if (info.SelectedCount == 1)
+            {
+                info.CurrentItemPath = SelectedItems[0].Location;
+            }
+            return info;
+        }
+
+        public override void FocusItems() => browserView.Focus();
 
         public void ApplyUserSettings(Font browserFont)
         {
